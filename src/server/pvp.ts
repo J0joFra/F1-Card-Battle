@@ -1,6 +1,7 @@
 import { STATS } from '../game/cards';
 import { activeSlot, boostsOf, deckSlots, seriesDecks, spendBoost } from '../game/collection';
-import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, rankedOf } from '../game/ranked';
+import type { MatchRewards } from '../game/match';
+import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, leagueRange, rankedOf } from '../game/ranked';
 import {
   availableStats,
   autoMove,
@@ -162,6 +163,10 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
   const outcome = finalOutcome(saved);
   const last = loadMatch(games[games.length - 1]);
   const rewards: PvpRecord['rewards'] = {};
+  // gara classificata "regalata": l'avversario esce subito, o i due si sono già sfidati troppe volte oggi
+  const quick = !!saved.ranked && !!saved.forfeit && games.length === 1 && last.history.length < RANKED_MIN_ROUNDS;
+  const same =
+    !!saved.ranked && (await store.rankedPairCount(saved.host, saved.guest!, now - 24 * 3_600_000)) > RANKED_SAME_OPPONENT;
   for (const side of ['player', 'cpu'] as const) {
     const uid = side === 'player' ? saved.host : saved.guest!;
     const date = (side === 'player' ? saved.hostDate : saved.guestDate) ?? ctx.today;
@@ -170,14 +175,21 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
       ctx,
       (p) => {
         const mine = forSide(outcome, side);
-        const end = applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
+        // vittoria per abbandono lampo: nessun premio della partita a chi resta
+        const gift = mine === 'player' && quick;
+        const end = gift ? { progress: p, rewards: { packEarned: false, dailyWon: false, missionsCompleted: 0, credits: 0 } as MatchRewards } : applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
         let progress = end.progress;
         let got = end.rewards;
         // gara classificata: punti campionato (ed eventuale promozione con il suo premio)
         if (saved.ranked) {
-          const r = applyRanked(progress, mine);
-          progress = r.progress;
-          got = { ...got, ranked: r.result };
+          if (same) {
+            const r = rankedOf(progress);
+            got = { ...got, ranked: { delta: 0, points: r.points, league: leagueOf(r.points), noPoints: 'same' } };
+          } else {
+            const r = applyRanked(progress, mine, !!saved.forfeit);
+            progress = r.progress;
+            got = { ...got, ranked: r.result };
+          }
         }
         rewards[side === 'player' ? 'host' : 'guest'] = got;
         return { progress };
@@ -230,7 +242,9 @@ async function tryPair(store: Store, ctx: Ctx, me: Omit<QueueRow, 'user'> & { jo
   const now = nowOf(ctx);
   const fresh = now - QUEUE_FRESH_MS;
   const w = QUEUE_WINDOW(now - me.joinedAt);
-  const opp = await store.queueClaim(me.points, me.points - w, me.points + w, fresh);
+  // avversario con punti vicini e sempre dello stesso campionato
+  const league = leagueRange(me.points);
+  const opp = await store.queueClaim(me.points, Math.max(league.lo, me.points - w), Math.min(league.hi, me.points + w), fresh);
   if (!opp) {
     const searching = Math.max(0, (await store.queueCount(fresh)) - 1);
     return { queue: { waited: now - me.joinedAt, searching } };
@@ -458,8 +472,9 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
     case 'friends': {
       await store.touch(now);
       const list = await store.listFriends();
+      const ranks = list.length ? await store.rankedRanks(list.map((f) => f.id), ctx.today) : {};
       const friends = list
-        .map((f) => ({ id: f.id, name: f.name, avatar: f.avatar ?? null, online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS }))
+        .map((f) => ({ id: f.id, name: f.name, avatar: f.avatar ?? null, online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS, ...(ranks[f.id] ? { rank: ranks[f.id] } : {}) }))
         .sort((a, b) => Number(b.online) - Number(a.online) || (a.name ?? '').localeCompare(b.name ?? ''));
       return { friends };
     }

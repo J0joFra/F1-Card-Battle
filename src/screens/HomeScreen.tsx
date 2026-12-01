@@ -23,7 +23,7 @@ import { coin } from '../lib/season';
 import { CardView } from '../components/CardView';
 import { HelpButton } from '../components/TutorialSection';
 import { DailyRow, MissionsPanel } from '../components/Daily';
-import { LeagueBadge, leagueName } from '../components/Ranked';
+import { LeagueBadge, RankPlate, leagueName } from '../components/Ranked';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { LEAGUES, leagueProgress, rankedOf } from '../game/ranked';
 import { themeMode, type DailyChallenge, type MissionsState } from '../game/daily';
@@ -103,7 +103,9 @@ export function HomeScreen({
         <button className="player-bar" onClick={onLeagues}>
           <PlayerAvatar avatar={profile.avatar} size={44} />
           <span className="pb-name">
-            <b>{profile.nickname}</b>
+            <b>
+              {profile.nickname} {account.rank && <RankPlate rank={account.rank} />}
+            </b>
             <small>{leagueName(league, t)}</small>
           </span>
           <span className="pb-cups">

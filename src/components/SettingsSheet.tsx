@@ -13,6 +13,7 @@ import { callGame, errorMessage } from '../lib/api';
 import type { SupportRequestView } from '../server/types';
 import { playGamesAvailable, showAchievements } from '../lib/playGames';
 import { AccessData } from './ProfileEditor';
+import { RankPlate } from './Ranked';
 import { useEffect, useState } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -86,7 +87,9 @@ export function SettingsSheet({
               <div className="profile-row set-hero">
                 <PlayerAvatar avatar={account.profile.avatar} size={52} />
                 <div className="account-info">
-                  <b>{account.profile.nickname}</b>
+                  <b>
+                    {account.profile.nickname} {account.rank && <RankPlate rank={account.rank} />}
+                  </b>
                   {favoriteName && <small>❤️ {favoriteName}</small>}
                   <small className={`sync sync-${account.status}`}>{account.status !== 'offline' && t(`sync_${account.status}` as TKey)}</small>
                 </div>

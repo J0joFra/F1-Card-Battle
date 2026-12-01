@@ -9,7 +9,7 @@ import { hashRecoveryCode, usernameOf } from '../game/profile';
 import { FIRST_WIN_CREDITS, MATCH_CREDITS, PACK_PRICE } from '../game/collection';
 import { CLASSIC, fillDeck } from '../game/deckRules';
 import { PVP_REVEAL_MS, PVP_TURN_MS, handle, type AccountRow, type Ctx, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type TradeRecord, type SupportRequestRow } from './actions';
-import { LEAGUE_MAX_ORO, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
+import { LEAGUE_MAX_ORO, RANKED_FORFEIT, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
 
 const AVATAR = { skin: 2, hair: 3, hairColor: 1, eyes: 0, eyeColor: 1, brows: 0, mouth: 0, beard: 4, glasses: 0, suit: 0 };
 const NEW_PROFILE = { nickname: 'Joaquim', avatar: { ...AVATAR }, favorite: 'lewis-hamilton' };
@@ -55,6 +55,18 @@ function memoryDb() {
     },
     async touch(now) {
       seen.set(id, now);
+    },
+    async rankedPairCount(a, b, since) {
+      return [...pvps.values()].filter(({ rec }) => rec.ranked && rec.status === 'finished' && rec.createdAt >= since && ((rec.host === a && rec.guest === b) || (rec.host === b && rec.guest === a))).length;
+    },
+    async rankedRanks(ids) {
+      // classifica come il database: coppe decrescenti, solo chi ne ha almeno una, primi 100
+      const board = [...profiles.entries()]
+        .map(([pid, r]) => ({ pid, pts: normalizeProgress(r.progress).ranked?.points ?? 0 }))
+        .filter((x) => x.pts > 0 && accounts.get(x.pid)?.nickname)
+        .sort((a, b) => b.pts - a.pts)
+        .slice(0, 100);
+      return Object.fromEntries(board.map((x, i) => [x.pid, i + 1]).filter(([pid]) => ids.includes(pid as string)));
     },
     async countOnline(since) {
       return [...seen.values()].filter((t) => t >= since).length;
@@ -1100,42 +1112,47 @@ describe('campionati: punti e promozioni', () => {
   it('dal Karting alla Formula 1', () => {
     expect(LEAGUES.map((l) => l.id)).toEqual(['okj', 'ok', 'kz', 'f4', 'fr', 'f3', 'f2', 'f1']);
     expect(leagueOf(0)).toBe(0);
-    expect(leagueOf(100)).toBe(1);
-    expect(leagueOf(299)).toBe(2);
-    expect(leagueOf(300)).toBe(3);
+    expect(leagueOf(499)).toBe(0);
+    expect(leagueOf(500)).toBe(1);
+    expect(leagueOf(1499)).toBe(2);
+    expect(leagueOf(1500)).toBe(3);
+    expect(leagueOf(4000)).toBe(7);
     expect(leagueOf(99999)).toBe(7);
   });
   it('vittoria, pareggio, sconfitta; si può retrocedere ma non sotto zero coppe', () => {
     const w = applyRanked(base(), 'player');
-    expect(w.result).toMatchObject({ delta: 10, points: 10, league: 0 });
-    expect(RANKED_POINTS).toEqual({ player: 10, draw: 2, cpu: -7 });
-    // si può retrocedere: da Karting OK (100) si torna in OK-Junior
-    expect(applyRanked({ ...base(), ranked: { points: 103, best: 1 } }, 'cpu').result).toMatchObject({ points: 96, league: 0 });
+    expect(w.result).toMatchObject({ delta: 25, points: 25, league: 0 });
+    expect(RANKED_POINTS).toEqual({ player: 25, draw: 5, cpu: -19 });
+    expect(applyRanked(base(), 'draw').result.points).toBe(5);
+    // si può retrocedere: da Karting OK (500) si torna in OK-Junior
+    expect(applyRanked({ ...base(), ranked: { points: 510, best: 1 } }, 'cpu').result).toMatchObject({ points: 491, league: 0 });
     // ma le coppe non vanno sotto zero
     expect(applyRanked({ ...base(), ranked: { points: 3, best: 0 } }, 'cpu').result).toMatchObject({ points: 0, delta: -3 });
     expect(applyRanked(base(), 'cpu').result.points).toBe(0);
-    const p = { ...base(), ranked: { points: 305, best: 3 } };
-    expect(applyRanked(p, 'cpu').result).toMatchObject({ points: 298, delta: -7, league: 2 });
-    expect(applyRanked({ ...p, ranked: { points: 350, best: 3 } }, 'cpu').result.points).toBe(343);
+    const p = { ...base(), ranked: { points: 1505, best: 3 } };
+    expect(applyRanked(p, 'cpu').result).toMatchObject({ points: 1486, delta: -19, league: 2 });
+    // abbandono: chi esce −7, chi resta +3
+    expect(applyRanked(p, 'cpu', true).result).toMatchObject({ points: 1498, delta: -7, forfeit: true });
+    expect(applyRanked(p, 'player', true).result).toMatchObject({ points: 1508, delta: 3, forfeit: true });
   });
   it('più si sale di campionato, più Oro si possono mettere nel mazzo (in F1 nessun limite)', () => {
     expect(LEAGUE_MAX_ORO).toHaveLength(LEAGUES.length);
     expect(maxOroOf({})).toBe(1);
     expect(deckCapsOf({})).toEqual({ oro: 1, top: 0 });
-    expect(deckCapsOf({ ranked: { points: 100, best: 1 } })).toEqual({ oro: 2, top: 0 });
-    expect(deckCapsOf({ ranked: { points: 200, best: 2 } })).toEqual({ oro: 2, top: 2 });
-    expect(maxOroOf({ ranked: { points: 300, best: 3 } })).toBe(3);
+    expect(deckCapsOf({ ranked: { points: 500, best: 1 } })).toEqual({ oro: 2, top: 0 });
+    expect(deckCapsOf({ ranked: { points: 1000, best: 2 } })).toEqual({ oro: 2, top: 2 });
+    expect(maxOroOf({ ranked: { points: 1500, best: 3 } })).toBe(3);
     expect(maxOroOf({ ranked: { points: 5000, best: 7 } })).toBe(7);
     const gold = ALL_CARDS.filter((c) => c.rarity === 'oro' && c.kind === 'team').slice(0, 7);
     expect(deckProblems(gold, CLASSIC, 2).length).toBeGreaterThan(0);
     expect(deckProblems(gold, CLASSIC, 7)).toEqual([]);
   });
   it('la promozione dà il premio una volta sola', () => {
-    const p = { ...base(), packs: 0, credits: 0, ranked: { points: 290, best: 2 } };
+    const p = { ...base(), packs: 0, credits: 0, ranked: { points: 1480, best: 2 } };
     const up = applyRanked(p, 'player');
     expect(up.result).toMatchObject({ promoted: 3, packs: PROMOTION_REWARD[3].packs, credits: PROMOTION_REWARD[3].credits });
     expect(up.progress.packs).toBe(PROMOTION_REWARD[3].packs);
-    const again = applyRanked({ ...up.progress, ranked: { points: 290, best: 3 } }, 'player');
+    const again = applyRanked({ ...up.progress, ranked: { points: 1480, best: 3 } }, 'player');
     expect(again.result.promoted).toBeUndefined();
   });
 });
@@ -1164,9 +1181,10 @@ describe('server: gara classificata', () => {
     db.profiles.set('anna', prof('a', 100));
     db.profiles.set('bruno', prof('b', 150));
     db.profiles.set('carla', prof('c', 1400));
+    db.profiles.set('dario', prof('d', 480));
     let clock = 1_000_000;
     const c: Ctx = { today: '2026-10-16', rng: seededRng('ranked'), now: () => clock };
-    return { db, anna: db.as('anna', 'Anna'), bruno: db.as('bruno', 'Bruno'), carla: db.as('carla', 'Carla'), c, tick: (ms: number) => (clock += ms) };
+    return { db, anna: db.as('anna', 'Anna'), bruno: db.as('bruno', 'Bruno'), carla: db.as('carla', 'Carla'), dario: db.as('dario', 'Dario'), c, tick: (ms: number) => (clock += ms) };
   }
   const join = (s: Store, c: Ctx) => handle({ action: 'ranked_join', date: '2026-10-16' }, s, c);
   // Strategica: ogni round tutti e due scelgono la prima carta; chi guida anche la prima metrica libera
@@ -1270,16 +1288,25 @@ describe('server: gara classificata', () => {
     expect((await join(t.anna, t.c)).pvp!.id).toBe(b.pvp!.id);
   });
 
-  it('punti troppo lontani: niente accoppiamento finché la ricerca non si allarga', async () => {
+  it('punti lontani: niente accoppiamento finché la ricerca non si allarga, e mai con un altro campionato', async () => {
     const t = setup();
-    await join(t.carla, t.c);
-    expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 1 });
-    t.tick(60_000);
-    await handle({ action: 'ranked_poll' }, t.carla, t.c); // Carla è ancora lì
-    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).queue).toBeDefined();
-    t.tick(70_000);
+    await join(t.carla, t.c); // Karting KZ: altro campionato
+    await join(t.dario, t.c); // OK-Junior come Anna, ma 380 punti sopra
+    expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 2 });
+    t.tick(10_000);
     await handle({ action: 'ranked_poll' }, t.carla, t.c);
-    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).pvp).toBeDefined();
+    await handle({ action: 'ranked_poll' }, t.dario, t.c);
+    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).queue).toBeDefined();
+    t.tick(10_000);
+    await handle({ action: 'ranked_poll' }, t.carla, t.c);
+    await handle({ action: 'ranked_poll' }, t.dario, t.c);
+    const got = await handle({ action: 'ranked_poll' }, t.anna, t.c);
+    expect(got.pvp?.opponent).toBe('Dario');
+    // Carla resta in coda: nessuno del suo campionato, anche aspettando a lungo
+    for (let i = 0; i < 20; i++) {
+      t.tick(10_000);
+      expect((await handle({ action: 'ranked_poll' }, t.carla, t.c)).queue).toBeDefined();
+    }
   });
 
   it('chi ha chiuso l\'app (non controlla da un po\') non viene preso; uscire dalla coda', async () => {
@@ -1310,8 +1337,33 @@ describe('server: gara classificata', () => {
     const b2 = await join(t.bruno, t.c);
     expect(b2.pvp!.id).not.toBe(id);
     const before = t.db.profiles.get('bruno')!.progress.ranked!.points;
+    const annaBefore = t.db.profiles.get('anna')!.progress.ranked!.points;
     await handle({ action: 'pvp_quit', match: b2.pvp!.id }, t.anna, t.c);
-    expect(t.db.profiles.get('bruno')!.progress.ranked!.points).toBe(before + RANKED_POINTS.player);
+    // abbandono: chi esce −7, chi resta +3 (regalare vittorie non conviene)
+    expect(t.db.profiles.get('bruno')!.progress.ranked!.points).toBe(before + RANKED_FORFEIT.winner);
+    expect(t.db.profiles.get('anna')!.progress.ranked!.points).toBe(Math.max(0, annaBefore + RANKED_FORFEIT.quitter));
+    const rb2 = await handle({ action: 'pvp_state', match: b2.pvp!.id }, t.bruno, t.c);
+    expect(rb2.rewards!.ranked!.forfeit).toBe(true);
+  });
+
+  it('contro lo stesso avversario valgono punti solo le prime 3 gare in 24 ore', async () => {
+    const t = setup();
+    const deltas: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      await join(t.anna, t.c);
+      let b = await join(t.bruno, t.c);
+      // coppe ormai lontane: si aspetta che la ricerca si allarghi
+      if (!b.pvp) {
+        t.tick(10_000);
+        await handle({ action: 'ranked_poll' }, t.anna, t.c);
+        b = await handle({ action: 'ranked_poll' }, t.bruno, t.c);
+      }
+      await playRanked(t.anna, t.bruno, b.pvp!.id, t.c);
+      const r = await handle({ action: 'pvp_state', match: b.pvp!.id }, t.anna, t.c);
+      deltas.push(r.rewards!.ranked!.delta);
+      if (i === 3) expect(r.rewards!.ranked!.noPoints).toBe('same');
+    }
+    expect(deltas[3]).toBe(0);
   });
 
   it('i punti campionato non arrivano mai dal telefono', async () => {
@@ -1517,5 +1569,21 @@ describe('server: pagina admin', () => {
     await expect(handle({ action: 'admin_players' }, db.as('me'), { today: '2026-10-05', rng: seededRng('a') })).rejects.toThrow('forbidden');
     const res = await handle({ action: 'admin_players' }, db.as('admin'), { today: '2026-10-05', rng: seededRng('a') });
     expect(res.adminPlayers!.map((p) => p.id)).toEqual(['admin', 'me']);
+  });
+});
+
+describe('server: top 100 Ranked', () => {
+  it('posizione in classifica per chi ha coppe e profilo; fuori classifica null', async () => {
+    const db = memoryDb();
+    const acc = (nick: string) => ({ nickname: nick, avatar: { ...AVATAR }, favorite: null, movedTo: null, recoveryHash: null, legacy: null });
+    const prof = (pts: number) => ({ progress: { ...starterProgress(seededRng(String(pts))), ranked: { points: pts, best: 0 } }, version: 1 });
+    db.profiles.set('anna', prof(300));
+    db.profiles.set('bruno', prof(900));
+    db.profiles.set('carla', prof(0));
+    for (const [id, n] of [['anna', 'Anna'], ['bruno', 'Bruno'], ['carla', 'Carla']]) db.accounts.set(id, acc(n));
+    const ctx: Ctx = { today: '2026-12-02', rng: seededRng('top') };
+    expect((await handle({ action: 'sync' }, db.as('bruno'), ctx)).rank).toBe(1);
+    expect((await handle({ action: 'sync' }, db.as('anna'), ctx)).rank).toBe(2);
+    expect((await handle({ action: 'sync' }, db.as('carla'), ctx)).rank).toBeNull();
   });
 });

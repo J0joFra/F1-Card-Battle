@@ -164,6 +164,7 @@ export interface Friend {
   name: string | null;
   avatar?: Avatar | null;
   online: boolean;
+  rank?: number; // posizione nella top 100 Ranked (classifica del giorno)
 }
 
 export interface Invite {
@@ -226,6 +227,7 @@ export interface GameResponse {
   // Play Giochi: signed_in = rientrato nel suo account, linked = account collegato, unlinked = nessun account
   // ancora (va creato), other = questo dispositivo usa già un altro account
   playGames?: 'signed_in' | 'linked' | 'unlinked' | 'other';
+  rank?: number | null; // la mia posizione nella top 100 Ranked di oggi (null = fuori)
   admin?: boolean; // l'account è amministratore (può dare un nuovo codice a chi l'ha dimenticato)
   target?: string; // amministratori: nickname dell'account a cui è stato dato il nuovo codice
   username?: string; // amministratori: username dell'account (per l'email al giocatore)
@@ -307,6 +309,10 @@ export interface Store {
   touch(now: number): Promise<void>;
   // giocatori online: quanti profili si sono fatti vivi da `since` (ms) in poi
   countOnline(since: number): Promise<number>;
+  // posizioni nella top 100 Ranked di oggi (la classifica si rifà una volta al giorno) per questi account
+  rankedRanks(ids: string[], today: string): Promise<Record<string, number>>;
+  // gare classificate finite tra i due giocatori da `since` (contro chi si regala punti)
+  rankedPairCount(a: string, b: string, since: number): Promise<number>;
   // video con premio confermato da Google con questo codice (nell'ultima ora): lo segna come usato da me.
   // false se non c'è, è scaduto o è già stato usato.
   claimAdView(nonce: string): Promise<boolean>;
