@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Driver Clash: il plugin Play Giochi è chiamato dal gioco per nome (riflessione), non va rinominato né tolto
+-keep class com.j0jofra.f1cardbattle.** { *; }
+# righe degli errori leggibili nei rapporti di arresto anomalo di Play Console
+-keepattributes SourceFile,LineNumberTable
