@@ -8,7 +8,4 @@
     <string name="game_services_project_id" translatable="false">673632049467</string>
     <!-- ID client della credenziale "Server di giochi": il server verifica con Google chi è il giocatore -->
     <string name="play_games_server_client_id" translatable="false">673632049467-bsa84nc0p1j7oft3deusgm9squ8niuah.apps.googleusercontent.com</string>
-    <!-- AdMob: ID dell'app (AdMob → App → Impostazioni app, forma ca-app-pub-…~…). Finché c'è quello di prova di Google
-         gli annunci veri non partono: sostituiscilo con il tuo insieme a REWARDED_AD_UNIT in src/lib/ads.ts -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
 </resources>
