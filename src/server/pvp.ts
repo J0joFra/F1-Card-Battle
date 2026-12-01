@@ -1,7 +1,7 @@
 import { STATS } from '../game/cards';
 import { activeSlot, boostsOf, deckSlots, seriesDecks, spendBoost } from '../game/collection';
 import type { MatchRewards } from '../game/match';
-import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, rankedOf } from '../game/ranked';
+import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, leagueRange, rankedOf } from '../game/ranked';
 import {
   availableStats,
   autoMove,
@@ -242,7 +242,9 @@ async function tryPair(store: Store, ctx: Ctx, me: Omit<QueueRow, 'user'> & { jo
   const now = nowOf(ctx);
   const fresh = now - QUEUE_FRESH_MS;
   const w = QUEUE_WINDOW(now - me.joinedAt);
-  const opp = await store.queueClaim(me.points, me.points - w, me.points + w, fresh);
+  // avversario con punti vicini e sempre dello stesso campionato
+  const league = leagueRange(me.points);
+  const opp = await store.queueClaim(me.points, Math.max(league.lo, me.points - w), Math.min(league.hi, me.points + w), fresh);
   if (!opp) {
     const searching = Math.max(0, (await store.queueCount(fresh)) - 1);
     return { queue: { waited: now - me.joinedAt, searching } };

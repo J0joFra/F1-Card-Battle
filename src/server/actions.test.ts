@@ -1103,42 +1103,44 @@ describe('campionati: punti e promozioni', () => {
   it('dal Karting alla Formula 1', () => {
     expect(LEAGUES.map((l) => l.id)).toEqual(['okj', 'ok', 'kz', 'f4', 'fr', 'f3', 'f2', 'f1']);
     expect(leagueOf(0)).toBe(0);
-    expect(leagueOf(100)).toBe(1);
-    expect(leagueOf(299)).toBe(2);
-    expect(leagueOf(300)).toBe(3);
+    expect(leagueOf(499)).toBe(0);
+    expect(leagueOf(500)).toBe(1);
+    expect(leagueOf(1499)).toBe(2);
+    expect(leagueOf(1500)).toBe(3);
+    expect(leagueOf(4000)).toBe(7);
     expect(leagueOf(99999)).toBe(7);
   });
   it('vittoria, pareggio, sconfitta; si può retrocedere ma non sotto zero coppe', () => {
     const w = applyRanked(base(), 'player');
     expect(w.result).toMatchObject({ delta: 10, points: 10, league: 0 });
     expect(RANKED_POINTS).toEqual({ player: 10, draw: 2, cpu: -7 });
-    // si può retrocedere: da Karting OK (100) si torna in OK-Junior
-    expect(applyRanked({ ...base(), ranked: { points: 103, best: 1 } }, 'cpu').result).toMatchObject({ points: 96, league: 0 });
+    // si può retrocedere: da Karting OK (500) si torna in OK-Junior
+    expect(applyRanked({ ...base(), ranked: { points: 503, best: 1 } }, 'cpu').result).toMatchObject({ points: 496, league: 0 });
     // ma le coppe non vanno sotto zero
     expect(applyRanked({ ...base(), ranked: { points: 3, best: 0 } }, 'cpu').result).toMatchObject({ points: 0, delta: -3 });
     expect(applyRanked(base(), 'cpu').result.points).toBe(0);
-    const p = { ...base(), ranked: { points: 305, best: 3 } };
-    expect(applyRanked(p, 'cpu').result).toMatchObject({ points: 298, delta: -7, league: 2 });
-    expect(applyRanked({ ...p, ranked: { points: 350, best: 3 } }, 'cpu').result.points).toBe(343);
+    const p = { ...base(), ranked: { points: 1505, best: 3 } };
+    expect(applyRanked(p, 'cpu').result).toMatchObject({ points: 1498, delta: -7, league: 2 });
+    expect(applyRanked({ ...p, ranked: { points: 1550, best: 3 } }, 'cpu').result.points).toBe(1543);
   });
   it('più si sale di campionato, più Oro si possono mettere nel mazzo (in F1 nessun limite)', () => {
     expect(LEAGUE_MAX_ORO).toHaveLength(LEAGUES.length);
     expect(maxOroOf({})).toBe(1);
     expect(deckCapsOf({})).toEqual({ oro: 1, top: 0 });
-    expect(deckCapsOf({ ranked: { points: 100, best: 1 } })).toEqual({ oro: 2, top: 0 });
-    expect(deckCapsOf({ ranked: { points: 200, best: 2 } })).toEqual({ oro: 2, top: 2 });
-    expect(maxOroOf({ ranked: { points: 300, best: 3 } })).toBe(3);
+    expect(deckCapsOf({ ranked: { points: 500, best: 1 } })).toEqual({ oro: 2, top: 0 });
+    expect(deckCapsOf({ ranked: { points: 1000, best: 2 } })).toEqual({ oro: 2, top: 2 });
+    expect(maxOroOf({ ranked: { points: 1500, best: 3 } })).toBe(3);
     expect(maxOroOf({ ranked: { points: 5000, best: 7 } })).toBe(7);
     const gold = ALL_CARDS.filter((c) => c.rarity === 'oro' && c.kind === 'team').slice(0, 7);
     expect(deckProblems(gold, CLASSIC, 2).length).toBeGreaterThan(0);
     expect(deckProblems(gold, CLASSIC, 7)).toEqual([]);
   });
   it('la promozione dà il premio una volta sola', () => {
-    const p = { ...base(), packs: 0, credits: 0, ranked: { points: 290, best: 2 } };
+    const p = { ...base(), packs: 0, credits: 0, ranked: { points: 1490, best: 2 } };
     const up = applyRanked(p, 'player');
     expect(up.result).toMatchObject({ promoted: 3, packs: PROMOTION_REWARD[3].packs, credits: PROMOTION_REWARD[3].credits });
     expect(up.progress.packs).toBe(PROMOTION_REWARD[3].packs);
-    const again = applyRanked({ ...up.progress, ranked: { points: 290, best: 3 } }, 'player');
+    const again = applyRanked({ ...up.progress, ranked: { points: 1490, best: 3 } }, 'player');
     expect(again.result.promoted).toBeUndefined();
   });
 });
@@ -1167,9 +1169,10 @@ describe('server: gara classificata', () => {
     db.profiles.set('anna', prof('a', 100));
     db.profiles.set('bruno', prof('b', 150));
     db.profiles.set('carla', prof('c', 1400));
+    db.profiles.set('dario', prof('d', 480));
     let clock = 1_000_000;
     const c: Ctx = { today: '2026-10-16', rng: seededRng('ranked'), now: () => clock };
-    return { db, anna: db.as('anna', 'Anna'), bruno: db.as('bruno', 'Bruno'), carla: db.as('carla', 'Carla'), c, tick: (ms: number) => (clock += ms) };
+    return { db, anna: db.as('anna', 'Anna'), bruno: db.as('bruno', 'Bruno'), carla: db.as('carla', 'Carla'), dario: db.as('dario', 'Dario'), c, tick: (ms: number) => (clock += ms) };
   }
   const join = (s: Store, c: Ctx) => handle({ action: 'ranked_join', date: '2026-10-16' }, s, c);
   // Strategica: ogni round tutti e due scelgono la prima carta; chi guida anche la prima metrica libera
@@ -1273,16 +1276,25 @@ describe('server: gara classificata', () => {
     expect((await join(t.anna, t.c)).pvp!.id).toBe(b.pvp!.id);
   });
 
-  it('punti troppo lontani: niente accoppiamento finché la ricerca non si allarga', async () => {
+  it('punti lontani: niente accoppiamento finché la ricerca non si allarga, e mai con un altro campionato', async () => {
     const t = setup();
-    await join(t.carla, t.c);
-    expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 1 });
-    t.tick(60_000);
-    await handle({ action: 'ranked_poll' }, t.carla, t.c); // Carla è ancora lì
-    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).queue).toBeDefined();
-    t.tick(70_000);
+    await join(t.carla, t.c); // Karting KZ: altro campionato
+    await join(t.dario, t.c); // OK-Junior come Anna, ma 380 punti sopra
+    expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 2 });
+    t.tick(10_000);
     await handle({ action: 'ranked_poll' }, t.carla, t.c);
-    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).pvp).toBeDefined();
+    await handle({ action: 'ranked_poll' }, t.dario, t.c);
+    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).queue).toBeDefined();
+    t.tick(10_000);
+    await handle({ action: 'ranked_poll' }, t.carla, t.c);
+    await handle({ action: 'ranked_poll' }, t.dario, t.c);
+    const got = await handle({ action: 'ranked_poll' }, t.anna, t.c);
+    expect(got.pvp?.opponent).toBe('Dario');
+    // Carla resta in coda: nessuno del suo campionato, anche aspettando a lungo
+    for (let i = 0; i < 20; i++) {
+      t.tick(10_000);
+      expect((await handle({ action: 'ranked_poll' }, t.carla, t.c)).queue).toBeDefined();
+    }
   });
 
   it('chi ha chiuso l\'app (non controlla da un po\') non viene preso; uscire dalla coda', async () => {
