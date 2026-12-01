@@ -55,6 +55,9 @@ function memoryDb() {
     async touch(now) {
       seen.set(id, now);
     },
+    async countOnline(since) {
+      return [...seen.values()].filter((t) => t >= since).length;
+    },
     async getAccount(uid = id) {
       if (!profiles.has(uid)) return null;
       const a = accounts.get(uid);
@@ -795,6 +798,16 @@ describe('server: sfida tra amici (al meglio di 3)', () => {
     expect(ra.view!.outcome).toBe('player');
     expect(t.db.profiles.get('anna')!.progress.wins).toBe(1);
     expect(t.db.profiles.get('bruno')!.progress.losses).toBe(1);
+  });
+
+  it('giocatori online: chi ha fatto un ping negli ultimi 75 secondi', async () => {
+    const t = await startPvp();
+    // Anna e Bruno sono appena entrati in partita (pvp_join/create aggiornano "visto adesso" se fanno un ping)
+    expect((await handle({ action: 'ping' }, t.anna, t.c)).online).toBeGreaterThanOrEqual(1);
+    const both = (await handle({ action: 'ping' }, t.bruno, t.c)).online;
+    expect(both).toBe(2);
+    t.tick(2 * 60_000);
+    expect((await handle({ action: 'ping' }, t.anna, t.c)).online).toBe(1); // Bruno non si fa vivo da 2 minuti
   });
 
   it('gli estranei non vedono la sfida', async () => {

@@ -1,4 +1,4 @@
-import { Check, Lock, Trophy } from 'lucide-react';
+import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { LEAGUES, LEAGUE_MAX_ORO, PROMOTION_REWARD, RANKED_POINTS, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
@@ -17,9 +17,10 @@ interface Props {
   onPlay: () => void;
   onProfile: () => void;
   tabs: ReactNode; // schede Campionato / Amici
+  onlineNow?: number | null; // giocatori online adesso
 }
 
-export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs }: Props) {
+export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow }: Props) {
   const { t } = useI18n();
   const { points, best } = rankedOf(progress);
   const { league, ratio, toNext } = leagueProgress(points);
@@ -31,6 +32,11 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs }
 
       <section className={`rk-hero lg-${LEAGUES[league].id}`}>
         <span className="rk-pattern" aria-hidden />
+        {typeof onlineNow === 'number' && (
+          <span className="rk-online" title={t('rk_onlineNow', { n: onlineNow })} aria-label={t('rk_onlineNow', { n: onlineNow })}>
+            <User size={15} strokeWidth={3} /> {onlineNow}
+          </span>
+        )}
         <button className="rk-emblem" onClick={() => setIntro(true)} aria-label={t('rk_replay')} title={t('rk_replay')}>
           <LeagueBadge league={league} size={112} />
         </button>
