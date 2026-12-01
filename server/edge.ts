@@ -238,6 +238,43 @@ function storeFor(userId: string, device: string, displayName: string | null): S
         if (error && error.status !== 404) throw error;
       }
     },
+    async adminPlayers(since) {
+      const { data, error } = await admin
+        .from('profiles')
+        .select('id, nickname, username, last_seen, points:progress->ranked->points, wins:progress->wins, losses:progress->losses, owned:progress->owned')
+        .gte('last_seen', new Date(since).toISOString())
+        .is('moved_to', null)
+        .order('last_seen', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const rows = data ?? [];
+      const ids = rows.map((r) => r.id as string);
+      const status = new Map<string, 'queue' | 'ranked' | 'friend'>();
+      if (ids.length) {
+        const fresh = new Date(Date.now() - 60_000).toISOString();
+        const { data: q, error: e1 } = await admin.from('ranked_queue').select('user_id').gte('seen_at', fresh).in('user_id', ids);
+        if (e1) throw e1;
+        for (const r of q ?? []) status.set(r.user_id as string, 'queue');
+        const { data: m, error: e2 } = await admin
+          .from('pvp_matches')
+          .select('host, guest, ranked')
+          .eq('status', 'playing')
+          .gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
+        if (e2) throw e2;
+        for (const r of m ?? []) for (const u of [r.host, r.guest]) if (u) status.set(u as string, r.ranked ? 'ranked' : 'friend');
+      }
+      return rows.map((r) => ({
+        id: r.id as string,
+        nickname: (r.nickname as string | null) ?? null,
+        username: (r.username as string | null) ?? null,
+        lastSeen: Date.parse(r.last_seen as string),
+        points: Number(r.points) || 0,
+        wins: Number(r.wins) || 0,
+        losses: Number(r.losses) || 0,
+        cards: r.owned && typeof r.owned === 'object' ? Object.keys(r.owned as object).length : 0,
+        status: status.get(r.id as string) ?? null,
+      }));
+    },
     async isAdmin() {
       return ADMIN_ACCOUNTS.includes(userId);
     },

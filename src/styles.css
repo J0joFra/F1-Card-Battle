@@ -2275,3 +2275,30 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .ad-reward .ad-text b { font-size: 15px; }
 .ad-reward .btn { flex: none; min-width: 84px; }
 .ad-reward.done .ad-ic { filter: grayscale(1); opacity: 0.6; }
+
+/* pagina admin (#admin) */
+.adm { max-width: 720px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; min-height: 100vh; }
+.adm-head { display: flex; align-items: center; gap: 12px; }
+.adm-head > div { flex: 1; display: grid; }
+.adm-head h1 { font-size: 20px; margin: 0; }
+.adm-head small { color: var(--muted); }
+.adm-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+.adm-card h2 { font-size: 16px; margin: 0; }
+.adm-card h2 small { color: var(--muted); font-weight: 600; }
+.adm-login { max-width: 380px; }
+.adm-err { color: #e5484d; margin: 0; }
+.adm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.adm-stats > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; text-align: center; }
+.adm-stats b { font-size: 28px; line-height: 1.1; }
+.adm-stats small { color: var(--muted); }
+.adm-green { color: #2fbf71; }
+.adm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.adm-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-list li:first-child { border-top: 0; }
+.adm-name { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.adm-name small, .adm-meta { color: var(--muted); font-size: 13px; }
+.adm-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; grid-column: 1; }
+.adm-when { grid-column: 2; grid-row: 1 / span 2; display: grid; justify-items: end; align-content: center; gap: 4px; }
+.adm-when small { color: var(--muted); font-size: 12px; }
+.adm-status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(47, 191, 113, 0.15); color: #2fbf71; white-space: nowrap; }
+.adm-status.queue { background: rgba(232, 185, 49, 0.18); color: #c99a14; }

@@ -297,6 +297,12 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
       return {};
     }
 
+    case 'admin_players': {
+      if (!(await store.isAdmin())) throw new GameError('forbidden', 403);
+      const players = await store.adminPlayers(Date.now() - 24 * 3_600_000);
+      return { adminPlayers: players.sort((a, b) => b.lastSeen - a.lastSeen) };
+    }
+
     case 'support_list': {
       if (!(await store.isAdmin())) throw new GameError('forbidden', 403);
       const rows = await store.listSupportRequests();

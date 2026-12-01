@@ -253,6 +253,16 @@ function AdminBox({ reset }: { reset: Account['adminResetCode'] }) {
       <div className="access-head">
         <UserCog size={16} /> <b>{t('acc_adminTitle')}</b>
       </div>
+      {/* chi è online (pagina admin): nell'app si apre al posto del gioco, "indietro" torna al gioco */}
+      <button
+        className="btn ghost block"
+        onClick={() => {
+          window.location.hash = 'admin';
+          window.location.reload();
+        }}
+      >
+        🟢 Giocatori online
+      </button>
       <SupportRequests />
       <small className="muted">{t('acc_adminHint')}</small>
       <input className="pr-input" value={user} placeholder={t('acc_adminUser')} autoCapitalize="none" autoCorrect="off"

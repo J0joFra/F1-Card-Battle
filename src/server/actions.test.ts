@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CARD_BY_ID, STATS } from '../game/cards';
 import { PACK_TYPES, storePrice, teamOfDay } from '../game/shop';
-import { maxOroOf, starterProgress, withDecks, type Progress } from '../game/collection';
+import { maxOroOf, normalizeProgress, starterProgress, withDecks, type Progress } from '../game/collection';
 import { autoFillDeck, autoFillDecks, savedDecks } from '../game/collection';
 import { dailyChallenge, dailyLoanDeck, seededRng, themeMode, themePool } from '../game/daily';
 import { deckProblems, decksProblems } from '../game/deckRules';
@@ -107,6 +107,24 @@ function memoryDb() {
     },
     async isAdmin() {
       return id === 'admin';
+    },
+    async adminPlayers(since) {
+      return [...seen.entries()]
+        .filter(([, t]) => t >= since)
+        .map(([pid, t]) => {
+          const p = normalizeProgress(profiles.get(pid)?.progress ?? {});
+          return {
+            id: pid,
+            nickname: accounts.get(pid)?.nickname ?? null,
+            username: null,
+            lastSeen: t,
+            points: p.ranked?.points ?? 0,
+            wins: p.wins,
+            losses: p.losses,
+            cards: Object.keys(p.owned).length,
+            status: queue.has(pid) ? ('queue' as const) : null,
+          };
+        });
     },
     async findByUsername(username) {
       const hit = [...accounts].find(([, a]) => !a.movedTo && !!a.nickname && usernameOf(a.nickname) === username);
@@ -1483,5 +1501,18 @@ describe('server: video con premio', () => {
     db.adViews.set(nonce(1), { at: Date.now() - 2 * 3_600_000, by: null });
     await expect(handle({ action: 'ad_reward', nonce: nonce(1), date: today }, db.store, ctx)).rejects.toThrow('ad_not_verified');
     await expect(handle({ action: 'ad_reward', nonce: 'x', date: today }, db.store, ctx)).rejects.toThrow('bad_ad');
+  });
+});
+
+describe('server: pagina admin', () => {
+  it('solo l\'admin vede chi è online, i più recenti per primi', async () => {
+    const db = memoryDb();
+    db.profiles.set('me', { progress: starterProgress(), version: 1 });
+    db.profiles.set('admin', { progress: starterProgress(), version: 1 });
+    await db.as('me').touch(Date.now() - 60_000);
+    await db.as('admin').touch(Date.now());
+    await expect(handle({ action: 'admin_players' }, db.as('me'), { today: '2026-10-05', rng: seededRng('a') })).rejects.toThrow('forbidden');
+    const res = await handle({ action: 'admin_players' }, db.as('admin'), { today: '2026-10-05', rng: seededRng('a') });
+    expect(res.adminPlayers!.map((p) => p.id)).toEqual(['admin', 'me']);
   });
 });
