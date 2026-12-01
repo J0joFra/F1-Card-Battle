@@ -214,6 +214,7 @@ export interface GameResponse {
   pvp?: PvpInfo;
   friends?: Friend[];
   invites?: Invite[];
+  online?: number; // giocatori online adesso (con il profilo e l'app aperta)
   profile?: PlayerProfile; // il tuo profilo (nickname, avatar, pilota preferito)
   needsProfile?: boolean; // nessun profilo: va creato
   recoveryCode?: string; // codice di recupero appena creato (si mostra una volta sola)
@@ -299,6 +300,8 @@ export interface Store {
   deleteAccount(): Promise<void>;
   // presenza: "visto adesso"
   touch(now: number): Promise<void>;
+  // giocatori online: quanti profili si sono fatti vivi da `since` (ms) in poi
+  countOnline(since: number): Promise<number>;
   // amici, con il nome e l'ultima volta che sono stati visti (ms)
   listFriends(): Promise<{ id: string; name: string | null; avatar?: Avatar | null; lastSeen: number | null }[]>;
   isFriend(other: string): Promise<boolean>;

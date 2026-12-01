@@ -452,7 +452,7 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
       const invites = (await store.invitesForMe())
         .filter((i) => now - i.rec.createdAt <= PVP_CODE_TTL_MS)
         .map((i) => ({ id: i.id, from: i.rec.hostName }));
-      return { invites };
+      return { invites, online: await store.countOnline(now - ONLINE_MS) };
     }
 
     case 'friends': {

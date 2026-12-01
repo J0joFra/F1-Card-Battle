@@ -2259,3 +2259,11 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .tr-summary b { font-size: 14px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-summary span:last-child { text-align: right; }
 .tr-summary svg { color: var(--accent); }
+
+/* Ranked: giocatori online adesso */
+.rk-hero > .rk-online {
+  position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 11px; border-radius: 999px; font-weight: 900; font-size: 14px; color: #2fbf71;
+  background: color-mix(in srgb, #2fbf71 14%, var(--surface)); border: 1px solid color-mix(in srgb, #2fbf71 45%, transparent);
+}
+.rk-online svg { flex: none; }

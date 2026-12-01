@@ -739,6 +739,7 @@ export default function App() {
 
   // inviti degli amici: il server li segnala a ogni "ping" (che serve anche per il pallino verde)
   const [invite, setInvite] = useState<Invite | null>(null);
+  const [onlineNow, setOnlineNow] = useState<number | null>(null); // giocatori online (dal ping)
   const dismissed = useRef(new Set<string>());
   const busyRef = useRef(false);
   busyRef.current = screen === "match" || !!lobby;
@@ -748,6 +749,7 @@ export default function App() {
       if (document.visibilityState !== "visible") return;
       callGame({ action: "ping" })
         .then((r) => {
+          if (typeof r.online === "number") setOnlineNow(r.online);
           const next = (r.invites ?? []).find(
             (i) => !dismissed.current.has(i.id)
           );
@@ -1309,6 +1311,7 @@ export default function App() {
               online={account.online}
               busy={starting || !!queue}
               onPlay={startRanked}
+              onlineNow={account.online ? onlineNow : null}
               onProfile={() => setProfileEditor({ mode: "create" })}
               tabs={socialTabs}
             />

@@ -301,6 +301,15 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       const { error } = await admin.from('profiles').update({ last_seen: new Date(now).toISOString() }).eq('id', userId);
       if (error) throw error;
     },
+    async countOnline(since) {
+      const { count, error } = await admin
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .gte('last_seen', new Date(since).toISOString())
+        .is('moved_to', null);
+      if (error) throw error;
+      return count ?? 0;
+    },
     async listFriends() {
       const { data: rows, error } = await admin.from('friends').select('friend_id').eq('user_id', userId);
       if (error) throw error;
