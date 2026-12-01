@@ -1,7 +1,7 @@
 import type { Card } from '../types';
 import { Check } from 'lucide-react';
 import { CARDS_DATA, RARITIES, flagEmoji, rarityLabel } from '../game/cards';
-import { CLASSIC, DECADES, NATIONS, deckProblems, decksProblems, fillDeck, fitsMode, type MatchMode } from '../game/deckRules';
+import { CLASSIC, DECADES, NATIONS, deckProblems, decksProblems, fillDeck, fitsMode, type DeckCaps, type MatchMode } from '../game/deckRules';
 import { DECK_SIZE } from '../game/engine';
 import { getLang, useI18n, type TFn } from '../lib/i18n';
 
@@ -57,7 +57,7 @@ interface Props {
   mode: MatchMode;
   owned: Card[];
   decks: Card[][];
-  maxOro?: number; // Oro ammesse nel mazzo (dipende dal campionato)
+  maxOro?: DeckCaps; // limiti di rarità del mazzo (dipendono dal campionato)
   slot: number;
   onMode: (m: MatchMode) => void;
   onDeck: (slot: number) => void;

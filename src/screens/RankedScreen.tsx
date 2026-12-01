@@ -1,6 +1,6 @@
 import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { LEAGUES, LEAGUE_MAX_ORO, PROMOTION_REWARD, RANKED_POINTS, leagueProgress, rankedOf } from '../game/ranked';
+import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, RANKED_POINTS, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import { LeagueBadge, LeagueIntro, leagueName } from '../components/Ranked';
 import { useState, type ReactNode } from 'react';
@@ -80,6 +80,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
                   <b>{leagueName(i, t)}</b>
                   <small>
                     <Trophy size={12} /> {min} · <span className="rk-oro" /> {t('rk_maxOro', { n: LEAGUE_MAX_ORO[i] })}
+                    {LEAGUE_MAX_TOP[i] === 0 && <> · {t('rk_noTop')}</>}
                   </small>
                 </div>
                 <div className="rk-step-side">

@@ -25,7 +25,9 @@ export const RANKED_POINTS = { player: 10, draw: 2, cpu: -7 } as const;
 
 // Oro ammesse nel mazzo in ogni campionato (Platino e Leggendaria restano limitate come sempre):
 // più si sale, più i mazzi sono fatti di Oro; in Formula 1 nessun limite (7 su 7).
-export const LEAGUE_MAX_ORO = [2, 2, 2, 3, 4, 5, 6, 7];
+export const LEAGUE_MAX_ORO = [1, 2, 2, 3, 4, 5, 6, 7];
+// Platino + Leggendaria ammesse: nel Karting OK-Junior e OK nessuna card sopra l'Oro, poi i limiti di sempre (2)
+export const LEAGUE_MAX_TOP = [0, 0, 2, 2, 2, 2, 2, 2];
 
 // premio della prima promozione in ogni campionato: pacchetti base da aprire e crediti
 export const PROMOTION_REWARD: { packs: number; credits: number }[] = [

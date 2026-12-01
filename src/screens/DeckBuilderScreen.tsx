@@ -7,7 +7,7 @@ import { HelpButton } from '../components/TutorialSection';
 import { CardView } from '../components/CardView';
 import { FlipCard } from '../components/FlipCard';
 import { useProgressive } from '../hooks/useProgressive';
-import { DECK_SLOTS, activeSlot, autoFillDeck, maxOroOf, ownedCards, savedDeck, type Progress } from '../game/collection';
+import { DECK_SLOTS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, savedDeck, type Progress } from '../game/collection';
 import { DECK_SIZE, percentile } from '../game/engine';
 import { CLASSIC, addBlock, deckProblems, decksProblems, fillDeck, fitsMode, rarityCaps, MIN_DIFFERENT, type MatchMode, type SlotBlock } from '../game/deckRules';
 import type { TKey } from '../lib/i18n';
@@ -71,7 +71,7 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
   // le card che si possono usare: tutte quelle possedute, o solo quelle adatte alla modalità
   const usable = useMemo(() => ownedCards(progress).filter((c) => fitsMode(mode, c)), [progress, mode]);
   // Oro ammesse: dipende dal campionato (più si sale, più Oro)
-  const maxOro = maxOroOf(progress);
+  const maxOro = deckCapsOf(progress);
   // 3 mazzi salvati (stile Clash Royale): si passa dall'uno all'altro con le linguette 1-2-3
   const [slot, setSlot] = useState(() => (themed ? 0 : activeSlot(progress)));
   // uno slot vuoto (o incompleto) lo completiamo noi la prima volta che lo apri: si gioca subito
