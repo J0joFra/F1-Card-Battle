@@ -282,7 +282,12 @@ function fade(el: HTMLAudioElement, to: number, done?: () => void) {
 
 // prova a suonare subito: nell'app Android (Capacitor) l'audio automatico è permesso; nei browser che lo
 // bloccano, play() fallisce e si riprova al primo tocco (vedi sotto)
-const canPlay = () => settings.music && !document.hidden;
+let held = false; // musica ferma per un po' (es. durante un video pubblicitario, che ha il suo audio)
+const canPlay = () => settings.music && !document.hidden && !held;
+export function holdMusic(on: boolean) {
+  held = on;
+  syncMusic();
+}
 
 // passa a un altro brano con dissolvenza; `restart` lo fa ripartire dall'inizio
 function switchTo(name: string | null, restart: boolean) {

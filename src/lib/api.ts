@@ -63,6 +63,8 @@ const MESSAGES: Record<string, TKey> = {
   trade_pending_max: 'err_trade_pending_max',
   no_trade: 'err_no_trade',
   login_claimed: 'err_login_claimed',
+  ads_limit: 'err_ads_limit',
+  ad_not_verified: 'err_ad_not_verified',
 };
 
 export const errorMessage = (e: unknown) =>

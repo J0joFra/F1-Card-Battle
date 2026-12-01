@@ -90,6 +90,8 @@ import type {
   QueueInfo,
 } from "./server/actions";
 import { claimLogin, loginStatus } from "./game/loginReward";
+import { AD_CREDITS } from "./game/adReward";
+import { adsAvailable, initAds, watchRewardedAd } from "./lib/ads";
 import { LeagueIntro, RankedOutcome, RankedQueue, SocialTabs, leagueName } from "./components/Ranked";
 import { QUEUE_POLL_MS, REFERRAL_PACKS, leagueOf } from "./game/ranked";
 import { themeLabel } from "./components/Daily";
@@ -1008,6 +1010,46 @@ export default function App() {
     setToast(t("lr_got", { n: local.day }));
   }
 
+  // video con premio (negozio): il premio arriva dal server dopo la conferma di Google, che a volte tarda qualche secondo
+  const [adBusy, setAdBusy] = useState(false);
+  async function watchAd() {
+    if (adBusy) return;
+    setAdBusy(true);
+    try {
+      let nonce: string | null;
+      try {
+        nonce = await watchRewardedAd();
+      } catch {
+        setToast(t("ad_unavailable"));
+        return;
+      }
+      if (!nonce) return; // chiuso prima della fine
+      for (let i = 0; ; i++) {
+        try {
+          const res = await account.track(callGame({ action: "ad_reward", nonce, date: today }));
+          if (res.progress) setProgressRaw(res.progress);
+          sfx("rare");
+          haptic("success");
+          setToast(t("ad_got", { n: AD_CREDITS }));
+          return;
+        } catch (e) {
+          if (e instanceof ApiError && e.code === "ad_not_verified" && i < 7) {
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+          setToast(errorMessage(e));
+          return;
+        }
+      }
+    } finally {
+      setAdBusy(false);
+    }
+  }
+  // consenso privacy e avvio degli annunci, quando il giocatore è entrato nel gioco (dopo tutorial e profilo)
+  useEffect(() => {
+    if (account.online && !intro && !profileEditor && adsAvailable()) void initAds();
+  }, [account.online, intro, profileEditor]);
+
   // jolly di gara al mercato
   async function buyRaceJolly(kind: JollyKind) {
     if (account.online) {
@@ -1342,6 +1384,7 @@ export default function App() {
               onBuyCard={buyStoreCard}
               onBuyJolly={buyRaceJolly}
               onClaimLogin={claimLoginReward}
+              ads={account.online && adsAvailable() ? { busy: adBusy, onWatch: () => void watchAd() } : undefined}
             />
           )}
         </Suspense>

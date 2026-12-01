@@ -16,6 +16,7 @@ export type OpenedPack = Omit<UnlockResult, 'progress'>;
 import { CardBack, CardView } from '../components/CardView';
 import { haptic, sfx } from '../lib/feedback';
 import { LOGIN_REWARDS, loginStatus, type LoginReward } from '../game/loginReward';
+import { AD_CREDITS, AD_DAILY, adStatus } from '../game/adReward';
 
 const TEAR_MS = 750; // durata dell'animazione del pacchetto che si apre
 
@@ -30,6 +31,7 @@ interface Props {
   onUseJolly: (card: Card) => void;
   onBuyJolly: (kind: JollyKind) => void; // jolly di gara (DRS, Safety Car)
   onClaimLogin: () => void; // premio giornaliero
+  ads?: { busy: boolean; onWatch: () => void }; // video con premio (solo app Android con profilo)
 }
 
 type BuyNowKind = Exclude<PackKind, 'classic'>;
@@ -42,7 +44,7 @@ function untilMidnight() {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }
 
-export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onUseJolly, onBuyJolly, onClaimLogin }: Props) {
+export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onUseJolly, onBuyJolly, onClaimLogin, ads }: Props) {
   const { t } = useI18n();
   const [opened, setOpened] = useState<OpenedPack | null>(null);
   const [revealed, setRevealed] = useState<boolean[]>([]);
@@ -182,6 +184,7 @@ export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onU
       </header>
 
       <LoginRewardPanel progress={progress} today={today} onClaim={onClaimLogin} />
+      {ads && <AdRewardPanel progress={progress} today={today} {...ads} />}
 
       {/* i tuoi pacchetti (vinti o comprati): il pacchetto sotto i riflettori, a fianco il conteggio e "Apri" */}
       <div className={`pack-hero shop-hero ${progress.packs > 0 ? 'has' : ''}`}>
@@ -428,6 +431,26 @@ function LoginRewardPanel({ progress, today, onClaim }: { progress: Progress; to
         </button>
       )}
       <small className="muted lr-hint">{t('lr_hint')}</small>
+    </section>
+  );
+}
+
+// video con premio: guardi un video e ricevi crediti, qualche volta al giorno
+function AdRewardPanel({ progress, today, busy, onWatch }: { progress: Progress; today: string; busy: boolean; onWatch: () => void }) {
+  const { t } = useI18n();
+  const { used, left } = adStatus(progress, today);
+  return (
+    <section className={`panel ad-reward ${left ? 'ready' : 'done'}`}>
+      <span className="ad-ic" aria-hidden>
+        🎬
+      </span>
+      <div className="ad-text">
+        <b>{t('ad_title', { n: AD_CREDITS })}</b>
+        <small className="muted">{left ? t('ad_left', { n: used, max: AD_DAILY }) : t('ad_done')}</small>
+      </div>
+      <button className="btn primary" onClick={onWatch} disabled={busy || !left}>
+        {busy ? '…' : t('ad_watch')}
+      </button>
     </section>
   );
 }

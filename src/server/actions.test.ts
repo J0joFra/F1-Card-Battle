@@ -25,6 +25,7 @@ function memoryDb() {
   const friendTimes = new Map<string, number>(); // "a|b" → da quando sono amici (ms)
   const trades = new Map<string, TradeRecord>();
   let tradeSeq = 0;
+  const adViews = new Map<string, { at: number; by: string | null }>(); // video confermati da Google (codice → chi l'ha usato)
   // dati del profilo (nickname, avatar…), codici di recupero e profili del vecchio accesso con Google
   const accounts = new Map<string, AccountRow & { recoveryHash: string | null; legacy: number | null }>();
   const links = new Map<string, string>(); // dispositivo → account (accesso con username e codice)
@@ -57,6 +58,12 @@ function memoryDb() {
     },
     async countOnline(since) {
       return [...seen.values()].filter((t) => t >= since).length;
+    },
+    async claimAdView(nonce) {
+      const v = adViews.get(nonce);
+      if (!v || v.by || v.at < Date.now() - 3_600_000) return false;
+      v.by = id;
+      return true;
     },
     async getAccount(uid = id) {
       if (!profiles.has(uid)) return null;
@@ -300,6 +307,7 @@ function memoryDb() {
     friendships,
     friendTimes,
     trades,
+    adViews,
     pvps,
     queue,
     simulateConflicts(n: number) {
@@ -317,6 +325,7 @@ function memoryStore(initial?: Progress, version = 1) {
       return db.profiles.get('me') ?? null;
     },
     simulateConflicts: db.simulateConflicts,
+    adViews: db.adViews,
   };
 }
 
@@ -1444,5 +1453,35 @@ describe('server: premio giornaliero', () => {
     await handle({ action: 'login_reward', date: day(3) }, db.store, at(3));
     expect(db.profile!.progress.boosts?.drs).toBe(3);
     expect(db.profile!.progress.credits - before).toBe(30);
+  });
+});
+
+describe('server: video con premio', () => {
+  const today = '2026-10-05';
+  const ctx: Ctx = { today, rng: seededRng('ad') };
+  const nonce = (i: number) => `nonce-video-${String(i).padStart(6, '0')}`;
+  it('premia solo i video confermati da Google, una volta sola, al massimo 5 al giorno', async () => {
+    const db = memoryStore(starterProgress());
+    const start = db.profile!.progress.credits;
+    // senza conferma di Google niente premio
+    await expect(handle({ action: 'ad_reward', nonce: nonce(0), date: today }, db.store, ctx)).rejects.toThrow('ad_not_verified');
+    for (let i = 0; i < 7; i++) db.adViews.set(nonce(i), { at: Date.now(), by: null });
+    await handle({ action: 'ad_reward', nonce: nonce(0), date: today }, db.store, ctx);
+    expect(db.profile!.progress.credits - start).toBe(25);
+    // lo stesso video non si incassa due volte
+    await expect(handle({ action: 'ad_reward', nonce: nonce(0), date: today }, db.store, ctx)).rejects.toThrow('ad_not_verified');
+    for (let i = 1; i < 5; i++) await handle({ action: 'ad_reward', nonce: nonce(i), date: today }, db.store, ctx);
+    expect(db.profile!.progress.credits - start).toBe(125);
+    expect(db.profile!.progress.ads).toEqual({ day: today, n: 5 });
+    await expect(handle({ action: 'ad_reward', nonce: nonce(5), date: today }, db.store, ctx)).rejects.toThrow('ads_limit');
+    // il giorno dopo si ricomincia
+    await handle({ action: 'ad_reward', nonce: nonce(5), date: '2026-10-06' }, db.store, { ...ctx, today: '2026-10-06' });
+    expect(db.profile!.progress.ads).toEqual({ day: '2026-10-06', n: 1 });
+  });
+  it('conferme vecchie (più di un\'ora) o codici strani non valgono', async () => {
+    const db = memoryStore(starterProgress());
+    db.adViews.set(nonce(1), { at: Date.now() - 2 * 3_600_000, by: null });
+    await expect(handle({ action: 'ad_reward', nonce: nonce(1), date: today }, db.store, ctx)).rejects.toThrow('ad_not_verified');
+    await expect(handle({ action: 'ad_reward', nonce: 'x', date: today }, db.store, ctx)).rejects.toThrow('bad_ad');
   });
 });

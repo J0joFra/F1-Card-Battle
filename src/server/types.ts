@@ -36,6 +36,7 @@ export type GameRequest =
   | { action: 'buy_boost'; kind: JollyKind } // jolly di gara (DRS, Safety Car) al mercato
   | { action: 'claim_mission'; index: number; date: string }
   | { action: 'login_reward'; date: string } // premio giornaliero del negozio
+  | { action: 'ad_reward'; nonce: string; date: string } // video con premio (verificato da Google, vedi admob-ssv)
   | { action: 'match_start'; deck: string[]; daily: boolean; date: string; slot?: number; mode?: MatchMode; loan?: boolean; hand?: boolean; level?: CpuLevel }
   | { action: 'match_play'; match: string; stat?: StatKey; card?: number; jolly?: JollyKind } // card/jolly: modalità Strategica
   | { action: 'match_pass'; match: string } // tempo scaduto: sceglie la CPU
@@ -302,6 +303,9 @@ export interface Store {
   touch(now: number): Promise<void>;
   // giocatori online: quanti profili si sono fatti vivi da `since` (ms) in poi
   countOnline(since: number): Promise<number>;
+  // video con premio confermato da Google con questo codice (nell'ultima ora): lo segna come usato da me.
+  // false se non c'è, è scaduto o è già stato usato.
+  claimAdView(nonce: string): Promise<boolean>;
   // amici, con il nome e l'ultima volta che sono stati visti (ms)
   listFriends(): Promise<{ id: string; name: string | null; avatar?: Avatar | null; lastSeen: number | null }[]>;
   isFriend(other: string): Promise<boolean>;

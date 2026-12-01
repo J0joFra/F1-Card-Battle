@@ -40,6 +40,7 @@ import {
 export * from './types';
 import { handleTrade } from './trade';
 import { claimLogin } from '../game/loginReward';
+import { AD_NONCE, adStatus, claimAd } from '../game/adReward';
 export { GameError, type Ctx } from './common';
 export { PVP_TURN_MS, PVP_REVEAL_MS, NEXT_GAME_MS, PVP_CODE_TTL_MS, ONLINE_MS, normalizeCode, seriesState } from './pvp';
 
@@ -63,7 +64,7 @@ export function plausibleDevice(guest: Partial<Progress> | undefined): Progress 
       p.jolly >= 0 && p.jolly <= 5 &&
       Object.values(p.boosts ?? {}).every((n) => n >= 0 && n <= 3) &&
       p.wins >= 0 && p.wins <= 500;
-    return ok ? { ...p, missions: undefined, stats: undefined, ranked: undefined, referrals: undefined } : null;
+    return ok ? { ...p, missions: undefined, stats: undefined, ranked: undefined, referrals: undefined, ads: undefined } : null;
   } catch {
     return null;
   }
@@ -424,6 +425,19 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
         if (!res) throw new GameError('login_claimed');
         return { progress: res.progress };
       });
+
+    // video con premio: si paga solo se Google ha confermato al server la visione con questo codice
+    case 'ad_reward': {
+      checkDate(req.date, ctx.today);
+      if (typeof req.nonce !== 'string' || !AD_NONCE.test(req.nonce)) throw new GameError('bad_ad');
+      if (!adStatus(await myProgress(store), req.date).left) throw new GameError('ads_limit');
+      if (!(await store.claimAdView(req.nonce))) throw new GameError('ad_not_verified', 409);
+      return withProfile(store, ctx, (p) => {
+        const next = claimAd(p, req.date);
+        if (!next) throw new GameError('ads_limit');
+        return { progress: next };
+      });
+    }
 
     case 'claim_mission':
       checkDate(req.date, ctx.today);
