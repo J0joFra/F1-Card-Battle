@@ -78,6 +78,7 @@ export interface Account {
   connectPlayGames: () => Promise<{ ok: boolean; message?: string }>;
   // amministratore: può dare un nuovo codice a chi l'ha dimenticato
   admin: boolean;
+  rank: number | null; // posizione nella top 100 Ranked di oggi (null = fuori)
   adminResetCode: (username: string) => Promise<{ code?: string; target?: string; error?: string }>;
   updateProfile: (input: Partial<ProfileInput>) => Promise<void>;
   // elimina l'account sul server (carte, progressi, amici) ed esce
@@ -106,6 +107,7 @@ export function useAccount(
   const [accountId, setAccountId] = useState<string | null>(null);
   const [playGamesSignIns, setPlayGamesSignIns] = useState(0);
   const [admin, setAdmin] = useState(false);
+  const [rank, setRank] = useState<number | null>(null); // posizione nella top 100 Ranked di oggi
   const playGamesTried = useRef(false);
   const [saved, setSaved] = useState<{ account: string; code: string } | null>(() => {
     try {
@@ -164,6 +166,7 @@ export function useAccount(
         setIncomplete(!res.profile);
         setAccountId(res.account ?? userId);
         setAdmin(!!res.admin);
+        setRank(res.rank ?? null);
         setStatus('saved');
       })
       .catch((e) => {
@@ -350,6 +353,7 @@ export function useAccount(
     logout,
     playGamesSignIns,
     admin,
+    rank,
     adminResetCode,
     connectPlayGames,
     updateProfile,

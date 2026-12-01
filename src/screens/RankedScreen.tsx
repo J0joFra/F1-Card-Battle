@@ -2,7 +2,8 @@ import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, RANKED_POINTS, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
-import { LeagueBadge, LeagueIntro, leagueName } from '../components/Ranked';
+import { LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, leagueName } from '../components/Ranked';
+import type { PlayerProfile } from '../game/profile';
 import { useState, type ReactNode } from 'react';
 import { coin } from '../lib/season';
 
@@ -18,9 +19,12 @@ interface Props {
   onProfile: () => void;
   tabs: ReactNode; // schede Campionato / Amici
   onlineNow?: number | null; // giocatori online adesso
+  profile?: PlayerProfile | null; // per condividere il profilo
+  username?: string | null;
+  rank?: number | null; // posizione nella top 100 di oggi
 }
 
-export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow }: Props) {
+export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank }: Props) {
   const { t } = useI18n();
   const { points, best } = rankedOf(progress);
   const { league, ratio, toNext } = leagueProgress(points);
@@ -45,6 +49,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
         <div className="rk-cups">
           <Trophy size={20} /> <b>{points}</b> <span>{t('rk_cupsWord')}</span>
         </div>
+        {rank && <RankPlate rank={rank} big />}
         <div className="bar">
           <div style={{ width: `${Math.round(ratio * 100)}%` }} />
         </div>
@@ -58,6 +63,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
             {t('rk_needProfile')}
           </button>
         )}
+        {online && profile && <ShareProfileButton profile={profile} username={username ?? null} points={points} rank={rank ?? null} />}
         <ul className="odds-chips rk-rules">
           <li>⚔️ {t('rk_ruleFormat')}</li>
           <li>🏆 {t('rk_rulePoints', { w: RANKED_POINTS.player, d: RANKED_POINTS.draw, l: `−${-RANKED_POINTS.cpu}` })}</li>

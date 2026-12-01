@@ -1354,6 +1354,9 @@ export default function App() {
               busy={starting || !!queue}
               onPlay={startRanked}
               onlineNow={account.online ? onlineNow : null}
+              profile={account.profile}
+              username={account.username}
+              rank={account.rank}
               onProfile={() => setProfileEditor({ mode: "create" })}
               tabs={socialTabs}
             />

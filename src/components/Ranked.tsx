@@ -5,6 +5,7 @@ import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
+import type { PlayerProfile } from '../game/profile';
 import type { QueueInfo } from '../server/actions';
 
 // Gara classificata: stemma del campionato, card in home, ricerca dell'avversario e invito agli amici.
@@ -12,7 +13,7 @@ import type { QueueInfo } from '../server/actions';
 export const leagueName = (i: number, t: TFn) => t(`lg_${LEAGUES[i].id}` as TKey);
 
 // Stemma di ogni campionato: Karting = rondella a scacchi (1-3 chevron), F4/FR = esagono, F3/F2 = scudo alato, F1 = scudo con corona e alloro.
-const BADGE: { c1: string; c2: string; trim: string; ink: string }[] = [
+export const BADGE: { c1: string; c2: string; trim: string; ink: string }[] = [
   { c1: '#8be04e', c2: '#3a8a1b', trim: '#eaffd9', ink: '#fff' },
   { c1: '#3cc46f', c2: '#13653a', trim: '#dcffe9', ink: '#fff' },
   { c1: '#22b8a5', c2: '#0b544c', trim: '#ccfff8', ink: '#fff' },
@@ -293,5 +294,47 @@ export function SocialTabs({ value, onChange }: { value: 'league' | 'friends'; o
         </button>
       ))}
     </div>
+  );
+}
+
+// Targhetta dorata della top 100 Ranked: "#posizione" (classifica del giorno)
+export function RankPlate({ rank, big = false }: { rank: number; big?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <span className={`rank-plate ${big ? 'big' : ''}`} title={t('rk_rankHint')}>
+      {big && <small>{t('rk_top100')}</small>}#{rank}
+    </span>
+  );
+}
+
+// Condividi il tuo profilo (immagine per storie e post di Instagram, WhatsApp…)
+export function ShareProfileButton({ profile, username, points, rank }: { profile: PlayerProfile; username: string | null; points: number; rank: number | null }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  async function share() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { profileCard, shareImage } = await import('../lib/shareCard');
+      const league = leagueProgress(points).league;
+      const blob = await profileCard({
+        nickname: profile.nickname,
+        username,
+        avatar: profile.avatar,
+        league,
+        leagueName: leagueName(league, t),
+        points,
+        rank,
+        texts: { top100: t('rk_top100'), cups: t('rk_cupsN', { n: points }), challenge: t('rk_cardChallenge'), free: t('rk_cardFree') },
+      });
+      await shareImage(blob, rank ? t('rk_shareRank', { n: rank }) : t('rk_shareLeague', { league: leagueName(league, t), n: points }));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button className="btn ghost block rk-share" onClick={() => void share()} disabled={busy}>
+      <Share2 size={18} /> {busy ? '…' : t('rk_shareProfile')}
+    </button>
   );
 }

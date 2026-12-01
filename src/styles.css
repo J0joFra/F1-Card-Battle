@@ -2302,3 +2302,10 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .adm-when small { color: var(--muted); font-size: 12px; }
 .adm-status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(47, 191, 113, 0.15); color: #2fbf71; white-space: nowrap; }
 .adm-status.queue { background: rgba(232, 185, 49, 0.18); color: #c99a14; }
+
+/* targhetta dorata della top 100 Ranked */
+.rank-plate { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; padding: 1px 8px; border-radius: 7px; font-weight: 900; font-size: 12px; line-height: 1.5; letter-spacing: .02em; color: #3a2400; background: linear-gradient(135deg, #fff3b0, #e8b931 40%, #b7841a 70%, #ffe27a); box-shadow: inset 0 0 0 1.5px rgba(90, 55, 0, .35), 0 2px 6px rgba(183, 132, 26, .35); text-shadow: 0 1px 0 rgba(255, 255, 255, .45); white-space: nowrap; }
+.rank-plate.big { flex-direction: column; gap: 0; padding: 6px 22px 4px; margin: 6px auto 2px; border-radius: 14px; font-size: 32px; line-height: 1.1; }
+.rank-plate.big small { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+.rk-hero > .rank-plate { align-self: center; }
+.rk-hero .rk-share { margin-top: 4px; }

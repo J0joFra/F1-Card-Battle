@@ -361,6 +361,13 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       if (error) throw error;
       return count ?? 0;
     },
+    async rankedRanks(ids, today) {
+      const { error: e1 } = await admin.rpc('ranked_board_refresh', { today });
+      if (e1) throw e1;
+      const { data, error } = await admin.from('ranked_board').select('user_id, rank').in('user_id', ids);
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).map((r) => [r.user_id as string, r.rank as number]));
+    },
     async countOnline(since) {
       const { count, error } = await admin
         .from('profiles')

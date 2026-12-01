@@ -472,8 +472,9 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
     case 'friends': {
       await store.touch(now);
       const list = await store.listFriends();
+      const ranks = list.length ? await store.rankedRanks(list.map((f) => f.id), ctx.today) : {};
       const friends = list
-        .map((f) => ({ id: f.id, name: f.name, avatar: f.avatar ?? null, online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS }))
+        .map((f) => ({ id: f.id, name: f.name, avatar: f.avatar ?? null, online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS, ...(ranks[f.id] ? { rank: ranks[f.id] } : {}) }))
         .sort((a, b) => Number(b.online) - Number(a.online) || (a.name ?? '').localeCompare(b.name ?? ''));
       return { friends };
     }

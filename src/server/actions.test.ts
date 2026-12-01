@@ -59,6 +59,15 @@ function memoryDb() {
     async rankedPairCount(a, b, since) {
       return [...pvps.values()].filter(({ rec }) => rec.ranked && rec.status === 'finished' && rec.createdAt >= since && ((rec.host === a && rec.guest === b) || (rec.host === b && rec.guest === a))).length;
     },
+    async rankedRanks(ids) {
+      // classifica come il database: coppe decrescenti, solo chi ne ha almeno una, primi 100
+      const board = [...profiles.entries()]
+        .map(([pid, r]) => ({ pid, pts: normalizeProgress(r.progress).ranked?.points ?? 0 }))
+        .filter((x) => x.pts > 0 && accounts.get(x.pid)?.nickname)
+        .sort((a, b) => b.pts - a.pts)
+        .slice(0, 100);
+      return Object.fromEntries(board.map((x, i) => [x.pid, i + 1]).filter(([pid]) => ids.includes(pid as string)));
+    },
     async countOnline(since) {
       return [...seen.values()].filter((t) => t >= since).length;
     },
@@ -1560,5 +1569,21 @@ describe('server: pagina admin', () => {
     await expect(handle({ action: 'admin_players' }, db.as('me'), { today: '2026-10-05', rng: seededRng('a') })).rejects.toThrow('forbidden');
     const res = await handle({ action: 'admin_players' }, db.as('admin'), { today: '2026-10-05', rng: seededRng('a') });
     expect(res.adminPlayers!.map((p) => p.id)).toEqual(['admin', 'me']);
+  });
+});
+
+describe('server: top 100 Ranked', () => {
+  it('posizione in classifica per chi ha coppe e profilo; fuori classifica null', async () => {
+    const db = memoryDb();
+    const acc = (nick: string) => ({ nickname: nick, avatar: { ...AVATAR }, favorite: null, movedTo: null, recoveryHash: null, legacy: null });
+    const prof = (pts: number) => ({ progress: { ...starterProgress(seededRng(String(pts))), ranked: { points: pts, best: 0 } }, version: 1 });
+    db.profiles.set('anna', prof(300));
+    db.profiles.set('bruno', prof(900));
+    db.profiles.set('carla', prof(0));
+    for (const [id, n] of [['anna', 'Anna'], ['bruno', 'Bruno'], ['carla', 'Carla']]) db.accounts.set(id, acc(n));
+    const ctx: Ctx = { today: '2026-12-02', rng: seededRng('top') };
+    expect((await handle({ action: 'sync' }, db.as('bruno'), ctx)).rank).toBe(1);
+    expect((await handle({ action: 'sync' }, db.as('anna'), ctx)).rank).toBe(2);
+    expect((await handle({ action: 'sync' }, db.as('carla'), ctx)).rank).toBeNull();
   });
 });
