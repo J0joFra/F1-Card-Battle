@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "cards": "node scripts/build-cards.mjs .f1db",
     "test": "vitest run",
-    "build:server": "node scripts/build-edge.mjs"
+    "build:server": "node scripts/build-edge.mjs",
+    "deploy:web": "npm run build && firebase deploy --only hosting:driverclash"
   },
   "dependencies": {
     "@capacitor-community/admob": "7.2.0",
