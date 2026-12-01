@@ -23,6 +23,12 @@ export type LeagueId = (typeof LEAGUES)[number]['id'];
 
 export const RANKED_POINTS = { player: 10, draw: 2, cpu: -7 } as const;
 
+// Contro chi "regala" punti (un secondo account o un amico che abbandona subito):
+// - chi vince perché l'altro abbandona prima di RANKED_MIN_ROUNDS round non prende punti né premi;
+// - contro lo stesso avversario valgono punti solo le prime RANKED_SAME_OPPONENT gare classificate in 24 ore.
+export const RANKED_MIN_ROUNDS = 3;
+export const RANKED_SAME_OPPONENT = 3;
+
 // Oro ammesse nel mazzo in ogni campionato (Platino e Leggendaria restano limitate come sempre):
 // più si sale, più i mazzi sono fatti di Oro; in Formula 1 nessun limite (7 su 7).
 export const LEAGUE_MAX_ORO = [1, 2, 2, 3, 4, 5, 6, 7];
@@ -72,6 +78,7 @@ export interface RankedResult {
   points: number;
   league: number;
   promoted?: number; // nuovo campionato raggiunto per la prima volta
+  noPoints?: 'quick' | 'same'; // nessun punto: avversario uscito subito, o già troppe gare con lui oggi
   packs?: number;
   credits?: number;
 }

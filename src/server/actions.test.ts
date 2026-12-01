@@ -56,6 +56,9 @@ function memoryDb() {
     async touch(now) {
       seen.set(id, now);
     },
+    async rankedPairCount(a, b, since) {
+      return [...pvps.values()].filter(({ rec }) => rec.ranked && rec.status === 'finished' && rec.createdAt >= since && ((rec.host === a && rec.guest === b) || (rec.host === b && rec.guest === a))).length;
+    },
     async countOnline(since) {
       return [...seen.values()].filter((t) => t >= since).length;
     },
@@ -1310,8 +1313,27 @@ describe('server: gara classificata', () => {
     const b2 = await join(t.bruno, t.c);
     expect(b2.pvp!.id).not.toBe(id);
     const before = t.db.profiles.get('bruno')!.progress.ranked!.points;
+    const annaBefore = t.db.profiles.get('anna')!.progress.ranked!.points;
     await handle({ action: 'pvp_quit', match: b2.pvp!.id }, t.anna, t.c);
-    expect(t.db.profiles.get('bruno')!.progress.ranked!.points).toBe(before + RANKED_POINTS.player);
+    // abbandono prima di 3 round: chi resta non prende punti (contro chi si regala vittorie), chi esce li perde
+    expect(t.db.profiles.get('bruno')!.progress.ranked!.points).toBe(before);
+    expect(t.db.profiles.get('anna')!.progress.ranked!.points).toBe(Math.max(0, annaBefore + RANKED_POINTS.cpu));
+    const rb2 = await handle({ action: 'pvp_state', match: b2.pvp!.id }, t.bruno, t.c);
+    expect(rb2.rewards!.ranked!.noPoints).toBe('quick');
+  });
+
+  it('contro lo stesso avversario valgono punti solo le prime 3 gare in 24 ore', async () => {
+    const t = setup();
+    const deltas: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      await join(t.anna, t.c);
+      const b = await join(t.bruno, t.c);
+      await playRanked(t.anna, t.bruno, b.pvp!.id, t.c);
+      const r = await handle({ action: 'pvp_state', match: b.pvp!.id }, t.anna, t.c);
+      deltas.push(r.rewards!.ranked!.delta);
+      if (i === 3) expect(r.rewards!.ranked!.noPoints).toBe('same');
+    }
+    expect(deltas[3]).toBe(0);
   });
 
   it('i punti campionato non arrivano mai dal telefono', async () => {

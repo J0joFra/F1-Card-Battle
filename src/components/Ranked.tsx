@@ -223,6 +223,7 @@ export function RankedOutcome({ result }: { result: RankedResult }) {
           <Trophy size={14} /> {result.delta >= 0 ? '+' : ''}
           {result.delta} · {result.points}
         </b>
+        {result.noPoints && <small>{t(result.noPoints === 'quick' ? 'rk_noPointsQuick' : 'rk_noPointsSame')}</small>}
         {result.promoted !== undefined ? (
           <>
             <strong>{t('rk_promoted', { league: leagueName(result.promoted, t) })}</strong>

@@ -1,6 +1,7 @@
 import { STATS } from '../game/cards';
 import { activeSlot, boostsOf, deckSlots, seriesDecks, spendBoost } from '../game/collection';
-import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, rankedOf } from '../game/ranked';
+import type { MatchRewards } from '../game/match';
+import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, rankedOf } from '../game/ranked';
 import {
   availableStats,
   autoMove,
@@ -162,6 +163,10 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
   const outcome = finalOutcome(saved);
   const last = loadMatch(games[games.length - 1]);
   const rewards: PvpRecord['rewards'] = {};
+  // gara classificata "regalata": l'avversario esce subito, o i due si sono già sfidati troppe volte oggi
+  const quick = !!saved.ranked && !!saved.forfeit && games.length === 1 && last.history.length < RANKED_MIN_ROUNDS;
+  const same =
+    !!saved.ranked && (await store.rankedPairCount(saved.host, saved.guest!, now - 24 * 3_600_000)) > RANKED_SAME_OPPONENT;
   for (const side of ['player', 'cpu'] as const) {
     const uid = side === 'player' ? saved.host : saved.guest!;
     const date = (side === 'player' ? saved.hostDate : saved.guestDate) ?? ctx.today;
@@ -170,14 +175,21 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
       ctx,
       (p) => {
         const mine = forSide(outcome, side);
-        const end = applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
+        // vittoria per abbandono lampo: nessun premio a chi vince (chi abbandona perde comunque i suoi punti)
+        const gift = mine === 'player' && (quick || same);
+        const end = gift && quick ? { progress: p, rewards: { packEarned: false, dailyWon: false, missionsCompleted: 0, credits: 0 } as MatchRewards } : applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
         let progress = end.progress;
         let got = end.rewards;
         // gara classificata: punti campionato (ed eventuale promozione con il suo premio)
         if (saved.ranked) {
-          const r = applyRanked(progress, mine);
-          progress = r.progress;
-          got = { ...got, ranked: r.result };
+          if (gift || same) {
+            const r = rankedOf(progress);
+            got = { ...got, ranked: { delta: 0, points: r.points, league: leagueOf(r.points), noPoints: quick ? 'quick' : 'same' } };
+          } else {
+            const r = applyRanked(progress, mine);
+            progress = r.progress;
+            got = { ...got, ranked: r.result };
+          }
         }
         rewards[side === 'player' ? 'host' : 'guest'] = got;
         return { progress };

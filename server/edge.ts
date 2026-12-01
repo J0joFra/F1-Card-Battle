@@ -350,6 +350,17 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       if (error) throw error;
       return (data ?? []).length > 0;
     },
+    async rankedPairCount(a, b, since) {
+      const { count, error } = await admin
+        .from('pvp_matches')
+        .select('id', { count: 'exact', head: true })
+        .eq('ranked', true)
+        .eq('status', 'finished')
+        .or(`and(host.eq.${a},guest.eq.${b}),and(host.eq.${b},guest.eq.${a})`)
+        .gte('created_at', new Date(since).toISOString());
+      if (error) throw error;
+      return count ?? 0;
+    },
     async countOnline(since) {
       const { count, error } = await admin
         .from('profiles')

@@ -307,6 +307,8 @@ export interface Store {
   touch(now: number): Promise<void>;
   // giocatori online: quanti profili si sono fatti vivi da `since` (ms) in poi
   countOnline(since: number): Promise<number>;
+  // gare classificate finite tra i due giocatori da `since` (contro chi si regala punti)
+  rankedPairCount(a: string, b: string, since: number): Promise<number>;
   // video con premio confermato da Google con questo codice (nell'ultima ora): lo segna come usato da me.
   // false se non c'è, è scaduto o è già stato usato.
   claimAdView(nonce: string): Promise<boolean>;
