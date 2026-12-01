@@ -8,6 +8,7 @@ import { LangPicker } from './LangPicker';
 import { PlayerAvatar } from './PlayerAvatar';
 import { DRIVERS } from '../game/profile';
 import { PRIVACY_URL } from '../lib/links';
+import { adsAvailable, showAdPrivacy } from '../lib/ads';
 import { callGame, errorMessage } from '../lib/api';
 import type { SupportRequestView } from '../server/types';
 import { playGamesAvailable, showAchievements } from '../lib/playGames';
@@ -206,6 +207,15 @@ export function SettingsSheet({
               <span>{t('set_privacy')}</span>
               <ChevronRight size={18} className="set-chev" />
             </a>
+            {adsAvailable() && (
+              <button className="set-row set-link" onClick={() => void showAdPrivacy()}>
+                <span className="set-ic ic-privacy">
+                  <ShieldCheck size={17} />
+                </span>
+                <span>{t('ad_privacy')}</span>
+                <ChevronRight size={18} className="set-chev" />
+              </button>
+            )}
           </div>
           {/* con l'accesso fatto la collezione è sul server: si ricomincia solo da ospite */}
           {!account.online && (

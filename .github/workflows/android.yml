@@ -32,3 +32,17 @@ jobs:
           name: f1-card-battle-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+      # build di release senza firma: controlla che R8 (ottimizzazione del codice) funzioni prima di Codemagic
+      - run: ./gradlew assembleRelease --no-daemon || (sleep 60 && ./gradlew assembleRelease --no-daemon)
+        working-directory: android
+      # la stessa build di release firmata con la chiave di prova: si installa sul telefono per provare la versione ottimizzata
+      - run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          "$BT/apksigner" sign --ks app/debug.keystore --ks-pass pass:android --out app/build/outputs/apk/release/app-release-test.apk /tmp/aligned.apk
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f1-card-battle-release-test-apk
+          path: android/app/build/outputs/apk/release/app-release-test.apk
+          retention-days: 30

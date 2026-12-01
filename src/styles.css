@@ -2267,3 +2267,11 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
   background: color-mix(in srgb, #2fbf71 14%, var(--surface)); border: 1px solid color-mix(in srgb, #2fbf71 45%, transparent);
 }
 .rk-online svg { flex: none; }
+
+/* video con premio (negozio) */
+.ad-reward { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.ad-reward .ad-ic { font-size: 26px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(135deg, rgba(232, 185, 49, 0.25), rgba(232, 185, 49, 0.08)); flex: none; }
+.ad-reward .ad-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.ad-reward .ad-text b { font-size: 15px; }
+.ad-reward .btn { flex: none; min-width: 84px; }
+.ad-reward.done .ad-ic { filter: grayscale(1); opacity: 0.6; }

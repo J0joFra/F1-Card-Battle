@@ -301,6 +301,18 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       const { error } = await admin.from('profiles').update({ last_seen: new Date(now).toISOString() }).eq('id', userId);
       if (error) throw error;
     },
+    async claimAdView(nonce) {
+      // conferma di Google arrivata a admob-ssv nell'ultima ora e non ancora usata: la si prende in un colpo solo
+      const { data, error } = await admin
+        .from('ad_views')
+        .update({ claimed_by: userId, claimed_at: new Date().toISOString() })
+        .eq('nonce', nonce)
+        .is('claimed_by', null)
+        .gte('created_at', new Date(Date.now() - 3_600_000).toISOString())
+        .select('nonce');
+      if (error) throw error;
+      return (data ?? []).length > 0;
+    },
     async countOnline(since) {
       const { count, error } = await admin
         .from('profiles')
