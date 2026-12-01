@@ -22,6 +22,7 @@ export type GameRequest =
   | { action: 'recovery_new' }
   | { action: 'account_delete'; confirm: true }
   | { action: 'admin_reset_code'; username: string } // solo amministratori: nuovo codice per chi l'ha dimenticato
+  | { action: 'admin_players' } // solo amministratori: chi è online e chi ha giocato nelle ultime 24 ore
   // codice dimenticato: richiesta di aiuto all'amministratore (con le risposte per verificare che sia il proprietario)
   | { action: 'support_request'; username: string; email: string; answers: SupportAnswers }
   | { action: 'support_list' } // amministratori: richieste in attesa, con i dati veri dell'account per confrontarle
@@ -205,6 +206,7 @@ export interface SupportRequestView extends SupportRequestRow {
 }
 
 export interface GameResponse {
+  adminPlayers?: AdminPlayer[]; // pagina admin
   progress?: Progress;
   pack?: PackResult;
   unlockedCareers?: string[];
@@ -283,6 +285,8 @@ export interface Store {
   findByRecovery(hash: string): Promise<{ id: string; nickname: string | null } | null>;
   // amministratori: chi fa la richiesta lo è? account (non spostato) con questo username, nuovo codice di recupero
   isAdmin(): Promise<boolean>;
+  // giocatori visti da `since` (per la pagina admin), con chi è in coda Ranked e chi sta giocando una sfida
+  adminPlayers(since: number): Promise<AdminPlayer[]>;
   findByUsername(username: string): Promise<{ id: string; nickname: string | null } | null>;
   setRecoveryHash(account: string, hash: string): Promise<void>;
   // richieste di aiuto per il codice dimenticato: una sola in attesa per dispositivo (false se ce n'è già una)
@@ -342,4 +346,17 @@ export interface Store {
     a: { uid: string; progress: Progress; version: number },
     b: { uid: string; progress: Progress; version: number },
   ): Promise<boolean>;
+}
+
+// Pagina admin: un giocatore visto di recente
+export interface AdminPlayer {
+  id: string;
+  nickname: string | null;
+  username: string | null;
+  lastSeen: number; // ms
+  points: number; // punti Ranked
+  wins: number;
+  losses: number;
+  cards: number; // carte diverse possedute
+  status: 'queue' | 'ranked' | 'friend' | null; // in coda Ranked, in gara Ranked, in sfida tra amici
 }
