@@ -9,7 +9,7 @@ import { hashRecoveryCode, usernameOf } from '../game/profile';
 import { FIRST_WIN_CREDITS, MATCH_CREDITS, PACK_PRICE } from '../game/collection';
 import { CLASSIC, fillDeck } from '../game/deckRules';
 import { PVP_REVEAL_MS, PVP_TURN_MS, handle, type AccountRow, type Ctx, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type TradeRecord, type SupportRequestRow } from './actions';
-import { LEAGUE_MAX_ORO, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
+import { LEAGUE_MAX_ORO, RANKED_FORFEIT, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
 
 const AVATAR = { skin: 2, hair: 3, hairColor: 1, eyes: 0, eyeColor: 1, brows: 0, mouth: 0, beard: 4, glasses: 0, suit: 0 };
 const NEW_PROFILE = { nickname: 'Joaquim', avatar: { ...AVATAR }, favorite: 'lewis-hamilton' };
@@ -1112,16 +1112,19 @@ describe('campionati: punti e promozioni', () => {
   });
   it('vittoria, pareggio, sconfitta; si può retrocedere ma non sotto zero coppe', () => {
     const w = applyRanked(base(), 'player');
-    expect(w.result).toMatchObject({ delta: 10, points: 10, league: 0 });
-    expect(RANKED_POINTS).toEqual({ player: 10, draw: 2, cpu: -7 });
+    expect(w.result).toMatchObject({ delta: 25, points: 25, league: 0 });
+    expect(RANKED_POINTS).toEqual({ player: 25, draw: 5, cpu: -19 });
+    expect(applyRanked(base(), 'draw').result.points).toBe(5);
     // si può retrocedere: da Karting OK (500) si torna in OK-Junior
-    expect(applyRanked({ ...base(), ranked: { points: 503, best: 1 } }, 'cpu').result).toMatchObject({ points: 496, league: 0 });
+    expect(applyRanked({ ...base(), ranked: { points: 510, best: 1 } }, 'cpu').result).toMatchObject({ points: 491, league: 0 });
     // ma le coppe non vanno sotto zero
     expect(applyRanked({ ...base(), ranked: { points: 3, best: 0 } }, 'cpu').result).toMatchObject({ points: 0, delta: -3 });
     expect(applyRanked(base(), 'cpu').result.points).toBe(0);
     const p = { ...base(), ranked: { points: 1505, best: 3 } };
-    expect(applyRanked(p, 'cpu').result).toMatchObject({ points: 1498, delta: -7, league: 2 });
-    expect(applyRanked({ ...p, ranked: { points: 1550, best: 3 } }, 'cpu').result.points).toBe(1543);
+    expect(applyRanked(p, 'cpu').result).toMatchObject({ points: 1486, delta: -19, league: 2 });
+    // abbandono: chi esce −7, chi resta +3
+    expect(applyRanked(p, 'cpu', true).result).toMatchObject({ points: 1498, delta: -7, forfeit: true });
+    expect(applyRanked(p, 'player', true).result).toMatchObject({ points: 1508, delta: 3, forfeit: true });
   });
   it('più si sale di campionato, più Oro si possono mettere nel mazzo (in F1 nessun limite)', () => {
     expect(LEAGUE_MAX_ORO).toHaveLength(LEAGUES.length);
@@ -1136,11 +1139,11 @@ describe('campionati: punti e promozioni', () => {
     expect(deckProblems(gold, CLASSIC, 7)).toEqual([]);
   });
   it('la promozione dà il premio una volta sola', () => {
-    const p = { ...base(), packs: 0, credits: 0, ranked: { points: 1490, best: 2 } };
+    const p = { ...base(), packs: 0, credits: 0, ranked: { points: 1480, best: 2 } };
     const up = applyRanked(p, 'player');
     expect(up.result).toMatchObject({ promoted: 3, packs: PROMOTION_REWARD[3].packs, credits: PROMOTION_REWARD[3].credits });
     expect(up.progress.packs).toBe(PROMOTION_REWARD[3].packs);
-    const again = applyRanked({ ...up.progress, ranked: { points: 1490, best: 3 } }, 'player');
+    const again = applyRanked({ ...up.progress, ranked: { points: 1480, best: 3 } }, 'player');
     expect(again.result.promoted).toBeUndefined();
   });
 });
@@ -1327,11 +1330,11 @@ describe('server: gara classificata', () => {
     const before = t.db.profiles.get('bruno')!.progress.ranked!.points;
     const annaBefore = t.db.profiles.get('anna')!.progress.ranked!.points;
     await handle({ action: 'pvp_quit', match: b2.pvp!.id }, t.anna, t.c);
-    // abbandono prima di 3 round: chi resta non prende punti (contro chi si regala vittorie), chi esce li perde
-    expect(t.db.profiles.get('bruno')!.progress.ranked!.points).toBe(before);
-    expect(t.db.profiles.get('anna')!.progress.ranked!.points).toBe(Math.max(0, annaBefore + RANKED_POINTS.cpu));
+    // abbandono: chi esce −7, chi resta +3 (regalare vittorie non conviene)
+    expect(t.db.profiles.get('bruno')!.progress.ranked!.points).toBe(before + RANKED_FORFEIT.winner);
+    expect(t.db.profiles.get('anna')!.progress.ranked!.points).toBe(Math.max(0, annaBefore + RANKED_FORFEIT.quitter));
     const rb2 = await handle({ action: 'pvp_state', match: b2.pvp!.id }, t.bruno, t.c);
-    expect(rb2.rewards!.ranked!.noPoints).toBe('quick');
+    expect(rb2.rewards!.ranked!.forfeit).toBe(true);
   });
 
   it('contro lo stesso avversario valgono punti solo le prime 3 gare in 24 ore', async () => {
@@ -1339,7 +1342,13 @@ describe('server: gara classificata', () => {
     const deltas: number[] = [];
     for (let i = 0; i < 4; i++) {
       await join(t.anna, t.c);
-      const b = await join(t.bruno, t.c);
+      let b = await join(t.bruno, t.c);
+      // coppe ormai lontane: si aspetta che la ricerca si allarghi
+      if (!b.pvp) {
+        t.tick(10_000);
+        await handle({ action: 'ranked_poll' }, t.anna, t.c);
+        b = await handle({ action: 'ranked_poll' }, t.bruno, t.c);
+      }
       await playRanked(t.anna, t.bruno, b.pvp!.id, t.c);
       const r = await handle({ action: 'pvp_state', match: b.pvp!.id }, t.anna, t.c);
       deltas.push(r.rewards!.ranked!.delta);

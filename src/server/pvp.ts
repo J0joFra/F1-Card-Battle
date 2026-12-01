@@ -175,18 +175,18 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
       ctx,
       (p) => {
         const mine = forSide(outcome, side);
-        // vittoria per abbandono lampo: nessun premio a chi vince (chi abbandona perde comunque i suoi punti)
-        const gift = mine === 'player' && (quick || same);
-        const end = gift && quick ? { progress: p, rewards: { packEarned: false, dailyWon: false, missionsCompleted: 0, credits: 0 } as MatchRewards } : applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
+        // vittoria per abbandono lampo: nessun premio della partita a chi resta
+        const gift = mine === 'player' && quick;
+        const end = gift ? { progress: p, rewards: { packEarned: false, dailyWon: false, missionsCompleted: 0, credits: 0 } as MatchRewards } : applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
         let progress = end.progress;
         let got = end.rewards;
         // gara classificata: punti campionato (ed eventuale promozione con il suo premio)
         if (saved.ranked) {
-          if (gift || same) {
+          if (same) {
             const r = rankedOf(progress);
-            got = { ...got, ranked: { delta: 0, points: r.points, league: leagueOf(r.points), noPoints: quick ? 'quick' : 'same' } };
+            got = { ...got, ranked: { delta: 0, points: r.points, league: leagueOf(r.points), noPoints: 'same' } };
           } else {
-            const r = applyRanked(progress, mine);
+            const r = applyRanked(progress, mine, !!saved.forfeit);
             progress = r.progress;
             got = { ...got, ranked: r.result };
           }

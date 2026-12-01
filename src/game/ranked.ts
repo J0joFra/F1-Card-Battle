@@ -21,11 +21,13 @@ export const LEAGUES = [
 ] as const;
 export type LeagueId = (typeof LEAGUES)[number]['id'];
 
-export const RANKED_POINTS = { player: 10, draw: 2, cpu: -7 } as const;
+export const RANKED_POINTS = { player: 25, draw: 5, cpu: -19 } as const;
 
-// Contro chi "regala" punti (un secondo account o un amico che abbandona subito):
-// - chi vince perché l'altro abbandona prima di RANKED_MIN_ROUNDS round non prende punti né premi;
-// - contro lo stesso avversario valgono punti solo le prime RANKED_SAME_OPPONENT gare classificate in 24 ore.
+// Abbandono: chi esce perde poche coppe e chi resta ne prende poche, così regalare vittorie non conviene
+// (un secondo account o un amico che abbandona subito). Se l'avversario esce prima di RANKED_MIN_ROUNDS round,
+// chi resta non prende nemmeno i premi della partita (crediti, vittorie).
+// Contro lo stesso avversario valgono coppe solo le prime RANKED_SAME_OPPONENT gare classificate in 24 ore.
+export const RANKED_FORFEIT = { winner: 3, quitter: -7 } as const;
 export const RANKED_MIN_ROUNDS = 3;
 export const RANKED_SAME_OPPONENT = 3;
 
@@ -84,18 +86,20 @@ export interface RankedResult {
   points: number;
   league: number;
   promoted?: number; // nuovo campionato raggiunto per la prima volta
-  noPoints?: 'quick' | 'same'; // nessun punto: avversario uscito subito, o già troppe gare con lui oggi
+  noPoints?: 'same'; // nessuna coppa: già troppe gare con questo avversario oggi
+  forfeit?: boolean; // gara finita per abbandono (coppe ridotte)
   packs?: number;
   credits?: number;
 }
 
 // Fine di una gara classificata: punti, eventuale promozione e premio (dal punto di vista del giocatore).
-export function applyRanked(p: Progress, outcome: Exclude<MatchOutcome, null>): { progress: Progress; result: RankedResult } {
+export function applyRanked(p: Progress, outcome: Exclude<MatchOutcome, null>, forfeit = false): { progress: Progress; result: RankedResult } {
   const r = rankedOf(p);
   // si può retrocedere di campionato, ma le coppe non scendono mai sotto zero
-  const points = Math.max(0, r.points + RANKED_POINTS[outcome]);
+  const change = forfeit ? (outcome === 'player' ? RANKED_FORFEIT.winner : RANKED_FORFEIT.quitter) : RANKED_POINTS[outcome];
+  const points = Math.max(0, r.points + change);
   const league = leagueOf(points);
-  const result: RankedResult = { delta: points - r.points, points, league };
+  const result: RankedResult = { delta: points - r.points, points, league, ...(forfeit ? { forfeit: true } : {}) };
   let next: Progress = { ...p, ranked: { points, best: Math.max(r.best, league) } };
   if (league > r.best) {
     let packs = 0;
