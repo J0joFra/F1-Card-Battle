@@ -3,7 +3,7 @@ import { ChevronRight, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react
 import { useI18n, type TFn, type TKey } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
-import { LEAGUES, LEAGUE_MAX_ORO, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
+import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import type { QueueInfo } from '../server/actions';
 
@@ -127,6 +127,7 @@ export function LeagueIntro({ league, onDone }: { league: number; onDone: () => 
         <h2>{leagueName(league, t)}</h2>
         <p>
           <span className="rk-oro" /> {t('rk_maxOro', { n: LEAGUE_MAX_ORO[league] })}
+          {LEAGUE_MAX_TOP[league] === 0 && <> · {t('rk_noTop')}</>}
           {(reward.packs > 0 || reward.credits > 0) && (
             <>
               {' · '}

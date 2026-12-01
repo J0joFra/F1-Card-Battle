@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CARD_BY_ID, STATS } from '../game/cards';
 import { PACK_TYPES, storePrice, teamOfDay } from '../game/shop';
-import { maxOroOf, normalizeProgress, starterProgress, withDecks, type Progress } from '../game/collection';
+import { deckCapsOf, maxOroOf, normalizeProgress, starterProgress, withDecks, type Progress } from '../game/collection';
 import { autoFillDeck, autoFillDecks, savedDecks } from '../game/collection';
 import { dailyChallenge, dailyLoanDeck, seededRng, themeMode, themePool } from '../game/daily';
 import { deckProblems, decksProblems } from '../game/deckRules';
@@ -931,7 +931,7 @@ describe('server: modalità di partita', () => {
     const off = ofRarity('bronzo').filter((c) => !pool.includes(c)).slice(0, 7).map((c) => c.id);
     await expect(call(db.store, { action: 'match_start', deck: off, daily: true, date, mode: CLASSIC })).rejects.toThrow('bad_deck');
     const p = db.profile!.progress;
-    const deck = fillDeck(pool.filter((c) => p.owned[c.id]), [], themeMode(theme)).map((c) => c.id);
+    const deck = fillDeck(pool.filter((c) => p.owned[c.id]), [], themeMode(theme), Math.random, false, [], false, deckCapsOf(p)).map((c) => c.id);
     expect(deck).toHaveLength(7);
     await call(db.store, { action: 'match_start', deck, daily: true, date, mode: CLASSIC });
   });
@@ -1120,7 +1120,10 @@ describe('campionati: punti e promozioni', () => {
   });
   it('più si sale di campionato, più Oro si possono mettere nel mazzo (in F1 nessun limite)', () => {
     expect(LEAGUE_MAX_ORO).toHaveLength(LEAGUES.length);
-    expect(maxOroOf({})).toBe(2);
+    expect(maxOroOf({})).toBe(1);
+    expect(deckCapsOf({})).toEqual({ oro: 1, top: 0 });
+    expect(deckCapsOf({ ranked: { points: 100, best: 1 } })).toEqual({ oro: 2, top: 0 });
+    expect(deckCapsOf({ ranked: { points: 200, best: 2 } })).toEqual({ oro: 2, top: 2 });
     expect(maxOroOf({ ranked: { points: 300, best: 3 } })).toBe(3);
     expect(maxOroOf({ ranked: { points: 5000, best: 7 } })).toBe(7);
     const gold = ALL_CARDS.filter((c) => c.rarity === 'oro' && c.kind === 'team').slice(0, 7);

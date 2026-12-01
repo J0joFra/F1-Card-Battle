@@ -14,6 +14,11 @@ export const MAX_ORO = 2;
 export const MAX_TOP = 2; // Platino + Leggendaria
 export const MAX_LEGGENDARIA = 1;
 
+// Limiti del mazzo che dipendono dal campionato Ranked del giocatore (vedi LEAGUE_MAX_ORO/LEAGUE_MAX_TOP):
+// un numero = solo il massimo di Oro (Platino e Leggendaria con i limiti di sempre).
+export type DeckCaps = number | { oro: number; top: number };
+const capsOf = (c: DeckCaps) => (typeof c === 'number' ? { oro: c, top: MAX_TOP } : c);
+
 export type MatchMode =
   | { kind: 'classic' }
   | { kind: 'rarity'; rarity: Rarity }
@@ -77,34 +82,36 @@ export function parseMode(raw: unknown): MatchMode | null {
 const countOf = (deck: Card[], r: Rarity) => deck.filter((c) => c.rarity === r).length;
 
 // Quante card di ogni rarità limitata si possono ancora avere, visto il mazzo attuale.
-// maxOro: quante Oro sono ammesse (dipende dal campionato del giocatore, vedi LEAGUE_MAX_ORO in ranked.ts)
-export function rarityCaps(deck: Card[], maxOro = MAX_ORO): [Rarity, number][] {
+// caps: limiti del campionato del giocatore (Oro ammesse e Platino+Leggendaria), vedi LEAGUE_MAX_ORO/LEAGUE_MAX_TOP in ranked.ts
+export function rarityCaps(deck: Card[], caps: DeckCaps = MAX_ORO): [Rarity, number][] {
+  const { oro, top } = capsOf(caps);
   const leg = countOf(deck, 'leggendaria');
   const plat = countOf(deck, 'platino');
   return [
-    ['leggendaria', Math.max(0, Math.min(MAX_LEGGENDARIA, MAX_TOP - plat))],
-    ['platino', Math.max(0, MAX_TOP - leg)],
-    ['oro', maxOro],
+    ['leggendaria', Math.max(0, Math.min(MAX_LEGGENDARIA, top - plat))],
+    ['platino', Math.max(0, top - leg)],
+    ['oro', oro],
   ];
 }
 
-function rarityProblems(deck: Card[], maxOro = MAX_ORO): string[] {
+function rarityProblems(deck: Card[], caps: DeckCaps = MAX_ORO): string[] {
+  const { oro: maxOro, top } = capsOf(caps);
   const problems: string[] = [];
   const leg = countOf(deck, 'leggendaria');
   const plat = countOf(deck, 'platino');
   const oro = countOf(deck, 'oro');
-  if (leg > MAX_LEGGENDARIA)
-    problems.push(translate('deck_tooMany', { n: MAX_LEGGENDARIA, r: rarityLabel('leggendaria'), m: leg }));
-  if (leg + plat > MAX_TOP) problems.push(translate('deck_tooManyTop', { n: MAX_TOP, m: leg + plat }));
+  if (leg > Math.min(MAX_LEGGENDARIA, top))
+    problems.push(translate('deck_tooMany', { n: Math.min(MAX_LEGGENDARIA, top), r: rarityLabel('leggendaria'), m: leg }));
+  if (leg + plat > top) problems.push(translate('deck_tooManyTop', { n: top, m: leg + plat }));
   if (oro > maxOro) problems.push(translate('deck_tooMany', { n: maxOro, r: rarityLabel('oro'), m: oro }));
   return problems;
 }
 
-export function deckProblems(deck: Card[], mode: MatchMode = CLASSIC, maxOro = MAX_ORO): string[] {
+export function deckProblems(deck: Card[], mode: MatchMode = CLASSIC, caps: DeckCaps = MAX_ORO): string[] {
   const problems: string[] = [];
   if (deck.length !== DECK_SIZE) problems.push(translate('deck_need', { n: DECK_SIZE, m: deck.length }));
   if (deck.some((c) => !fitsMode(mode, c))) problems.push(translate('deck_offMode'));
-  if (limited(mode)) problems.push(...rarityProblems(deck, maxOro));
+  if (limited(mode)) problems.push(...rarityProblems(deck, caps));
   return problems;
 }
 
@@ -119,10 +126,10 @@ const shared = (a: Card[], b: Card[]) => a.filter((c) => has(b, c)).length;
 export type SlotBlock = 'full' | 'rarity' | 'allDecks' | 'similar';
 
 // Perché la card non si può aggiungere al mazzo (null = si può). `others` sono gli altri mazzi salvati.
-export function addBlock(deck: Card[], card: Card, mode: MatchMode = CLASSIC, others: Card[][] = [], maxOro = MAX_ORO): SlotBlock | null {
+export function addBlock(deck: Card[], card: Card, mode: MatchMode = CLASSIC, others: Card[][] = [], caps: DeckCaps = MAX_ORO): SlotBlock | null {
   if (deck.length >= DECK_SIZE) return 'full';
   if (has(deck, card) || !fitsMode(mode, card)) return 'rarity';
-  if (limited(mode) && rarityProblems([...deck, card], maxOro).length) return 'rarity';
+  if (limited(mode) && rarityProblems([...deck, card], caps).length) return 'rarity';
   const withCard = others.filter((d) => has(d, card));
   if (others.length >= 2 && withCard.length === others.length) return 'allDecks';
   if (withCard.some((d) => shared(deck, d) >= MAX_SHARED)) return 'similar';
@@ -130,8 +137,8 @@ export function addBlock(deck: Card[], card: Card, mode: MatchMode = CLASSIC, ot
 }
 
 // Si può aggiungere questa card senza sforare i limiti?
-export const canAdd = (deck: Card[], card: Card, mode: MatchMode = CLASSIC, others: Card[][] = [], maxOro = MAX_ORO) =>
-  addBlock(deck, card, mode, others, maxOro) === null;
+export const canAdd = (deck: Card[], card: Card, mode: MatchMode = CLASSIC, others: Card[][] = [], caps: DeckCaps = MAX_ORO) =>
+  addBlock(deck, card, mode, others, caps) === null;
 
 // Cosa non va tra i mazzi (solo le coppie che riguardano `slot`, se indicato): troppe card in comune
 // o card presenti in tutti i mazzi.
@@ -173,14 +180,14 @@ export function fillDeck(
   best = false,
   others: Card[][] = [],
   reuseFirst = false,
-  maxOro = MAX_ORO,
+  caps: DeckCaps = MAX_ORO,
 ): Card[] {
   const order = best ? shuffle(cards, rng).sort((a, b) => b.ovr - a.ovr) : shuffle(cards, rng);
   const run = (list: Card[]) => {
     const result = deck.filter((c) => fitsMode(mode, c));
     for (const c of list) {
       if (result.length >= DECK_SIZE) break;
-      if (canAdd(result, c, mode, others, maxOro)) result.push(c);
+      if (canAdd(result, c, mode, others, caps)) result.push(c);
     }
     return result;
   };
@@ -193,12 +200,12 @@ export function fillDeck(
 
 // Completa tutti i mazzi insieme. Con poche card (es. il mazzo iniziale) conviene riusare subito il massimo
 // consentito dagli altri mazzi, così restano card nuove per l'ultimo.
-export function fillDecks(cards: Card[], decks: Card[][], rng: Rng = Math.random, maxOro = MAX_ORO): Card[][] {
+export function fillDecks(cards: Card[], decks: Card[][], rng: Rng = Math.random, caps: DeckCaps = MAX_ORO): Card[][] {
   const attempt = (reuseFirst: boolean) => {
     const out = decks.map((d) => [...d]);
     for (let i = 0; i < out.length; i++)
       if (out[i].length < DECK_SIZE)
-        out[i] = fillDeck(cards, out[i], CLASSIC, rng, false, out.filter((_, j) => j !== i), reuseFirst, maxOro);
+        out[i] = fillDeck(cards, out[i], CLASSIC, rng, false, out.filter((_, j) => j !== i), reuseFirst, caps);
     return out;
   };
   const complete = (ds: Card[][]) => ds.every((d) => d.length === DECK_SIZE);
