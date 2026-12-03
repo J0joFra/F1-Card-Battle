@@ -28,6 +28,7 @@ import {
   ownedCards,
   seriesDecks,
   deckCapsOf,
+  FREE_CAPS,
   withDecks,
   openPack,
   bumpStats,
@@ -352,7 +353,7 @@ export default function App() {
       go("builder");
       return;
     }
-    if (deckProblems(deck, CLASSIC, deckCapsOf(progress)).length) {
+    if (deckProblems(deck, CLASSIC, FREE_CAPS).length) {
       setToast(t("toast_deckInvalid", { n: slot + 1 }));
       go("builder");
       return;
@@ -597,7 +598,7 @@ export default function App() {
   async function ensureDecks(): Promise<boolean> {
     if (seriesDecks(progress)) return true;
     const decks = autoFillDecks(progress);
-    if (decks.some((d) => d.length < DECK_SIZE || deckProblems(d, CLASSIC, deckCapsOf(progress)).length) || decksProblems(decks).length) {
+    if (decks.some((d) => d.length < DECK_SIZE || deckProblems(d, CLASSIC, FREE_CAPS).length) || decksProblems(decks).length) {
       setToast(t("fr_decksNeeded", { n: DECK_SLOTS }));
       go("builder");
       return false;
@@ -651,8 +652,14 @@ export default function App() {
   async function startRanked() {
     if (starting || queue) return;
     const deck = savedDeck(progress);
-    if (deck.length < DECK_SIZE || deckProblems(deck, CLASSIC, deckCapsOf(progress)).length) {
+    if (deck.length < DECK_SIZE) {
       setToast(t("rk_deckNeeded"));
+      go("builder");
+      return;
+    }
+    // in Ranked il mazzo deve rispettare i limiti del campionato (fuori dalla Ranked le Oro sono libere)
+    if (deckProblems(deck, CLASSIC, deckCapsOf(progress)).length) {
+      setToast(t("rk_deckLeague", { league: leagueName(leagueOf(progress.ranked?.points ?? 0), t) }));
       go("builder");
       return;
     }

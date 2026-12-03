@@ -2309,3 +2309,6 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .rank-plate.big small { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
 .rk-hero > .rank-plate { align-self: center; }
 .rk-hero .rk-share { margin-top: 4px; }
+.deck-ranked { display: block; margin-top: 6px; font-size: 12px; font-weight: 700; }
+.deck-ranked.ok { color: #2fbf71; }
+.deck-ranked.no { color: #d9822b; }

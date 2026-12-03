@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CARD_BY_ID, STATS } from '../game/cards';
 import { PACK_TYPES, storePrice, teamOfDay } from '../game/shop';
-import { deckCapsOf, maxOroOf, normalizeProgress, starterProgress, withDecks, type Progress } from '../game/collection';
+import { FREE_CAPS, deckCapsOf, maxOroOf, normalizeProgress, starterProgress, withDecks, type Progress } from '../game/collection';
 import { autoFillDeck, autoFillDecks, savedDecks } from '../game/collection';
 import { dailyChallenge, dailyLoanDeck, seededRng, themeMode, themePool } from '../game/daily';
 import { deckProblems, decksProblems } from '../game/deckRules';
@@ -908,7 +908,6 @@ describe('server: modalità di partita', () => {
     const oro = ofRarity('oro');
     const db = memoryStore(owning([...oro, ...ofRarity('bronzo').slice(0, 7)]));
     const deck = oro.slice(0, 7).map((c) => c.id);
-    await expect(call(db.store, { action: 'match_start', deck, daily: false, date: '2026-10-16' })).rejects.toThrow('bad_deck');
     const start = await call(db.store, { action: 'match_start', deck, daily: false, date: '2026-10-16', mode: { kind: 'rarity', rarity: 'oro' } });
     const rec = (await db.store.getMatch(start.match!))!;
     expect(rec.state.cpu.every((id) => CARD_BY_ID.get(id)!.rarity === 'oro')).toBe(true);
@@ -1585,5 +1584,20 @@ describe('server: top 100 Ranked', () => {
     expect((await handle({ action: 'sync' }, db.as('bruno'), ctx)).rank).toBe(1);
     expect((await handle({ action: 'sync' }, db.as('anna'), ctx)).rank).toBe(2);
     expect((await handle({ action: 'sync' }, db.as('carla'), ctx)).rank).toBeNull();
+  });
+});
+
+describe('limiti di rarità: Ranked e resto del gioco', () => {
+  it('fuori dalla Ranked Oro libere e max 2 top; in Ranked i limiti del campionato', async () => {
+    const oro = ALL_CARDS.filter((c) => c.rarity === 'oro' && c.kind === 'team').slice(0, 7);
+    const plat = ALL_CARDS.filter((c) => c.rarity === 'platino').slice(0, 3);
+    expect(deckProblems(oro, CLASSIC, FREE_CAPS)).toEqual([]);
+    expect(deckProblems([...oro.slice(0, 4), ...plat], CLASSIC, FREE_CAPS).length).toBeGreaterThan(0);
+    expect(deckProblems(oro, CLASSIC, deckCapsOf({})).length).toBeGreaterThan(0);
+    // allenamento contro Mastro con 7 Oro anche in OK-Junior
+    const bronze = ALL_CARDS.filter((c) => c.rarity === 'bronzo').slice(0, 7);
+    const db = memoryStore({ ...starterProgress(seededRng('m')), owned: Object.fromEntries([...oro, ...bronze].map((c) => [c.id, 1])) });
+    const start = await call(db.store, { action: 'match_start', deck: oro.map((c) => c.id), daily: false, date: '2026-10-16' });
+    expect(start.match).toBeDefined();
   });
 });

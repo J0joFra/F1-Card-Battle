@@ -7,7 +7,9 @@ import { HelpButton } from '../components/TutorialSection';
 import { CardView } from '../components/CardView';
 import { FlipCard } from '../components/FlipCard';
 import { useProgressive } from '../hooks/useProgressive';
-import { DECK_SLOTS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, savedDeck, type Progress } from '../game/collection';
+import { DECK_SLOTS, FREE_CAPS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, savedDeck, type Progress } from '../game/collection';
+import { LEAGUE_MAX_TOP, leagueOf } from '../game/ranked';
+import { leagueName } from '../components/Ranked';
 import { DECK_SIZE, percentile } from '../game/engine';
 import { CLASSIC, addBlock, deckProblems, decksProblems, fillDeck, fitsMode, rarityCaps, MIN_DIFFERENT, type MatchMode, type SlotBlock } from '../game/deckRules';
 import type { TKey } from '../lib/i18n';
@@ -70,8 +72,10 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
   const themed = !!onPlay;
   // le card che si possono usare: tutte quelle possedute, o solo quelle adatte alla modalità
   const usable = useMemo(() => ownedCards(progress).filter((c) => fitsMode(mode, c)), [progress, mode]);
-  // Oro ammesse: dipende dal campionato (più si sale, più Oro)
-  const maxOro = deckCapsOf(progress);
+  // limiti di rarità dei mazzi: Oro libere, max 2 tra Platino e Leggendaria (i limiti del campionato valgono solo in Ranked)
+  const maxOro = FREE_CAPS;
+  const rankedCaps = deckCapsOf(progress);
+  const league = leagueOf(progress.ranked?.points ?? 0);
   // 3 mazzi salvati (stile Clash Royale): si passa dall'uno all'altro con le linguette 1-2-3
   const [slot, setSlot] = useState(() => (themed ? 0 : activeSlot(progress)));
   // uno slot vuoto (o incompleto) lo completiamo noi la prima volta che lo apri: si gioca subito
@@ -252,6 +256,17 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
               );
               })}
             </div>
+          )}
+          {/* questo mazzo si può usare anche in Ranked? (lì valgono i limiti del campionato) */}
+          {!themed && deck.length === DECK_SIZE && (
+            deckProblems(deck, CLASSIC, rankedCaps).length ? (
+              <small className="deck-ranked no">
+                🏆 {t('db_rankedNo', { league: leagueName(league, t), n: rankedCaps.oro })}
+                {LEAGUE_MAX_TOP[league] === 0 && <> · {t('rk_noTop')}</>}
+              </small>
+            ) : (
+              <small className="deck-ranked ok">🏆 {t('db_rankedOk', { league: leagueName(league, t) })}</small>
+            )
           )}
         </div>
         <div className="deck-cards">
