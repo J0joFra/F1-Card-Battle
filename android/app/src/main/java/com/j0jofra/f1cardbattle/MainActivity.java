@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PlayGamesPlugin.class);
+        registerPlugin(ReviewPlugin.class);
         super.onCreate(savedInstanceState);
         // Schermo intero sotto le barre di sistema su tutte le versioni di Android (da Android 15 è obbligatorio):
         // barre trasparenti con icone chiare, perché il gioco ha lo sfondo scuro
