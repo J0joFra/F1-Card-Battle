@@ -9,7 +9,6 @@ import {
   collectionSize,
   ownedCards,
   savedDeck,
-  deckCapsOf,
   type Progress,
 } from '../game/collection';
 import { fitsMode, type MatchMode } from '../game/deckRules';
@@ -220,7 +219,7 @@ export function HomeScreen({
                 <X size={20} />
               </button>
             </header>
-            <ModePicker mode={mode} owned={mine} decks={decks} slot={slot} onMode={onMode} onDeck={onDeck} maxOro={deckCapsOf(progress)} />
+            <ModePicker mode={mode} owned={mine} decks={decks} slot={slot} onMode={onMode} onDeck={onDeck} />
             <div className="rules-pick" role="radiogroup" aria-label={t('rules_label')}>
               {(['hand', 'classic'] as Rules[]).map((r) => (
                 <button key={r} role="radio" aria-checked={rules === r} className={rules === r ? 'on' : ''} onClick={() => onRules(r)}>
