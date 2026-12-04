@@ -93,6 +93,7 @@ import type {
 import { claimLogin, loginStatus } from "./game/loginReward";
 import { AD_CREDITS } from "./game/adReward";
 import { adsAvailable, initAds, watchRewardedAd } from "./lib/ads";
+import { maybeAskReview } from "./lib/review";
 import { LeagueIntro, RankedOutcome, RankedQueue, SocialTabs, leagueName } from "./components/Ranked";
 import { QUEUE_POLL_MS, REFERRAL_PACKS, leagueOf } from "./game/ranked";
 import { themeLabel } from "./components/Daily";
@@ -318,6 +319,14 @@ export default function App() {
 
   const progressRef = useRef(progress);
   progressRef.current = progress;
+  // voto su Google Play: si chiede tornati alla home dopo una vittoria (non sopra l'apertura dei pacchetti)
+  const reviewPending = useRef(false);
+  useEffect(() => {
+    if (screen !== "home" || !reviewPending.current) return;
+    reviewPending.current = false;
+    const id = setTimeout(() => void maybeAskReview(progressRef.current.wins), 1200);
+    return () => clearTimeout(id);
+  }, [screen]);
   const rewardsRef = useRef<MatchRewards | null>(null);
   // premi dell'ultima partita, mostrati a fine partita
   const [rewards, setRewardsState] = useState<MatchRewards | null>(null);
@@ -845,6 +854,8 @@ export default function App() {
       setToast(t("toast_packEarned", { n: WINS_PER_PACK }));
     else if (r?.ranked?.promoted !== undefined)
       setToast(t("rk_promoted", { league: leagueName(r.ranked.promoted, t) }));
+    if (r && (r.firstWin || r.dailyWon || r.packEarned || (r.ranked?.delta ?? 0) > 0))
+      reviewPending.current = true;
     setScreen(r?.packEarned || r?.dailyWon || r?.ranked?.packs ? "packs" : "home");
   }
 
@@ -1341,6 +1352,7 @@ export default function App() {
               boosts={progress.boosts}
               packProgress={progress.winsTowardPack}
               hint={progress.wins + progress.losses + progress.draws < 5}
+              me={account.profile?.nickname}
               onRematch={lastStart.current && !opponent ? rematch : undefined}
               onFinish={finishMatch}
               onQuit={quitMatch}

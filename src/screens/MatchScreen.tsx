@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { coin, seasonNow } from '../lib/season';
 import type { Card, StatKey } from '../types';
-import { Flag, RotateCcw } from 'lucide-react';
+import { Flag, RotateCcw, Share2 } from 'lucide-react';
 import { CARD_BY_ID, STATS, STAT_BY_KEY, formatStat, statLabel, statShort } from '../game/cards';
 import { useI18n, type TKey } from '../lib/i18n';
 import { errorMessage } from '../lib/api';
@@ -41,6 +41,7 @@ interface Props {
   boosts?: Partial<Record<JollyKind, number>>; // jolly di gara che hai (modalità Strategica)
   packProgress?: number; // vittorie verso il prossimo pacchetto (dopo questa partita)
   hint?: boolean; // prime partite: spiega barre e frecce delle metriche
+  me?: string; // nickname del giocatore, per l'immagine della vittoria da condividere
   onRematch?: () => void; // rivincita (solo contro la CPU)
   onFinish: () => void;
   onQuit: () => void;
@@ -71,6 +72,7 @@ export function MatchScreen({
   boosts,
   packProgress,
   hint,
+  me,
   onRematch,
   onFinish,
   onQuit,
@@ -272,6 +274,35 @@ export function MatchScreen({
     }, fail);
   }
 
+  // immagine della vittoria (stile Wordle) da condividere su WhatsApp, Instagram…
+  async function shareResult() {
+    const { resultCard, shareImage, ROUND_EMOJI } = await import('../lib/shareCard');
+    const surname = (c: Card) => c.driver.name.split(' ').slice(1).join(' ') || c.driver.name;
+    const a = view.score.player;
+    const b = view.score.cpu;
+    const cups = rewards?.ranked && rewards.ranked.delta > 0 ? tr('rk_cupsN', { n: `+${rewards.ranked.delta}` }) : undefined;
+    const blob = await resultCard({
+      title: tr('sh_win'),
+      subtitle: title,
+      me: me || tr('m_you'),
+      opp: t('m_cpu'),
+      score: { me: a, opp: b },
+      rounds: history.map((h) => {
+        const def = STAT_BY_KEY[h.stat];
+        return {
+          stat: statLabel(h.stat),
+          winner: h.winner,
+          me: { name: surname(h.playerCard), value: formatStat(def, h.playerCard.stats[h.stat]) },
+          opp: { name: surname(h.cpuCard), value: formatStat(def, h.cpuCard.stats[h.stat]) },
+        };
+      }),
+      extra: cups,
+      texts: { challenge: tr('rk_cardChallenge'), free: tr('rk_cardFree') },
+    });
+    const grid = history.map((h) => ROUND_EMOJI[h.winner]).join('');
+    await shareImage(blob, `${tr('sh_text', { a, b })}${title ? `\n${title}` : ''}\n${grid}`);
+  }
+
   function pick(stat: StatKey) {
     if (busy || view.chooser !== 'player') return;
     sfx('select');
@@ -447,6 +478,7 @@ export function MatchScreen({
                 ))}
             </div>
           )}
+          {outcome === 'player' && <ShareResultButton onShare={shareResult} />}
           <div className={`over-actions ${onRematch ? 'two' : ''}`}>
             {onRematch && (
               <button className="btn primary big" onClick={onRematch}>
@@ -630,5 +662,26 @@ export function MatchScreen({
         </div>
       )}
     </div>
+  );
+}
+
+function ShareResultButton({ onShare }: { onShare: () => Promise<void> }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  async function share() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onShare();
+    } catch {
+      /* immagine non creata o condivisione annullata */
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button className="btn ghost block over-share" onClick={() => void share()} disabled={busy}>
+      <Share2 size={18} /> {busy ? '…' : t('sh_button')}
+    </button>
   );
 }
