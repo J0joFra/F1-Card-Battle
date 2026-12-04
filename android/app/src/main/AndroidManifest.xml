@@ -36,4 +36,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- ID pubblicità per i video con premio (AdMob): Google Play lo richiede scritto nel manifest -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 </manifest>
