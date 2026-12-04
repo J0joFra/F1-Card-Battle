@@ -1060,6 +1060,7 @@ b.over-pack { color: #e8b931; }
 .over-actions { display: grid; gap: 10px; width: 100%; }
 .over-actions.two { grid-template-columns: 1fr 1fr; }
 .over-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-transform: uppercase; }
+.over-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border-color: #e8b931; color: #ffd54a; }
 /* schermi bassi: l'aiuto si stringe, così la partita sta ancora in una schermata */
 @media (max-height: 700px) {
   .match-hint { font-size: 10px; line-height: 1.2; margin: -4px 0; }

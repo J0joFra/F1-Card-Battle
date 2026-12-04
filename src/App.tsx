@@ -1352,6 +1352,7 @@ export default function App() {
               boosts={progress.boosts}
               packProgress={progress.winsTowardPack}
               hint={progress.wins + progress.losses + progress.draws < 5}
+              me={account.profile?.nickname}
               onRematch={lastStart.current && !opponent ? rematch : undefined}
               onFinish={finishMatch}
               onQuit={quitMatch}
