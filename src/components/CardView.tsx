@@ -71,7 +71,7 @@ export function CardView({ card, size = 'md', onPickStat, lockedStats, highlight
             const locked = !!lockedStats?.includes(s.key);
             // forza della metrica: barra verde (forte), gialla, rossa (debole)
             const p = statStrength(s.key, card.stats[s.key]);
-            const strength = { '--p': p.toFixed(3) } as CSSProperties;
+            const strength = { '--str': p.toFixed(3) } as CSSProperties;
             const tier = p >= 0.67 ? 'st-hi' : p >= 0.34 ? 'st-mid' : 'st-lo';
             const content = (
               <>

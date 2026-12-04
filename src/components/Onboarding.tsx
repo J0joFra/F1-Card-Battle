@@ -228,14 +228,19 @@ export function Onboarding({ onClose }: { onClose: () => void }) {
                 {match.history.map((h, i) => {
                   const def = STAT_BY_KEY[h.stat];
                   return (
-                    <li key={i} className={`rd-${h.winner}`}>
-                      <span>
+                    <li key={i} className={`rd-${h.winner}`} style={{ animationDelay: `${0.25 + i * 0.07}s` }}>
+                      <span className="rc-n">{i + 1}</span>
+                      <span className="rc-stat">
                         {statLabel(h.stat)}
-                        <small className="muted"> · {h.chooser === 'player' ? t('m_byYou') : t('m_byCpu')}</small>
+                        <small className="muted">{h.chooser === 'player' ? t('m_byYou') : t('m_byCpu')}</small>
                       </span>
-                      <span>
-                        {h.playerCard.driver.abbreviation} {formatStat(def, h.playerCard.stats[h.stat])} – {formatStat(def, h.cpuCard.stats[h.stat])}{' '}
-                        {h.cpuCard.driver.abbreviation}
+                      <span className="rc-vals">
+                        <b className={h.winner === 'player' ? 'w' : ''}>
+                          <small>{h.playerCard.driver.abbreviation}</small> {formatStat(def, h.playerCard.stats[h.stat])}
+                        </b>
+                        <b className={h.winner === 'cpu' ? 'w' : ''}>
+                          {formatStat(def, h.cpuCard.stats[h.stat])} <small>{h.cpuCard.driver.abbreviation}</small>
+                        </b>
                       </span>
                     </li>
                   );
