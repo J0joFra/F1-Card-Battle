@@ -430,7 +430,6 @@ function LoginRewardPanel({ progress, today, onClaim }: { progress: Progress; to
           {t('lr_claim')} · {rewardLabel(LOGIN_REWARDS[day - 1]).join(' + ')}
         </button>
       )}
-      <small className="muted lr-hint">{t('lr_hint')}</small>
     </section>
   );
 }

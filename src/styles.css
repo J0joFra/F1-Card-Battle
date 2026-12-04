@@ -840,6 +840,8 @@ p { line-height: 1.45; }
 }
 .shop-pack:not(:disabled):active { transform: scale(0.96); }
 .shop-pack:disabled { opacity: 0.55; }
+/* prezzo di una card che non puoi ancora comprare: grigio ma leggibile */
+.shop-card .btn.primary:disabled { background: var(--surface-2); color: var(--text); border-color: var(--line); box-shadow: none; text-shadow: none; opacity: 0.8; }
 .shop-pack b { font-size: 14px; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; }
 .shop-pack small { font-size: 11px; color: var(--muted); line-height: 1.2; }
 .shop-pack .price { margin-top: 2px; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -1039,7 +1041,7 @@ p { line-height: 1.45; }
 .card-stats li > button, .card-stats .stat-row { position: relative; overflow: hidden; }
 .card-stats li > button::after, .card-stats .stat-row::after {
   content: ''; position: absolute; left: 0; bottom: 0; height: 3px;
-  width: calc(var(--p, 0) * 100%); background: var(--st); border-radius: 0 3px 3px 0; opacity: 0.95;
+  width: calc(var(--str, 0) * 100%); background: var(--st); border-radius: 0 3px 3px 0; opacity: 0.95;
 }
 .card-stats li.st-hi { --st: var(--win); }
 .card-stats li.st-mid { --st: var(--tie); }
@@ -1544,7 +1546,9 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .rk-step.here .league-badge { margin-left: 0; }
 .rk-step:not(.here) .league-badge { margin-left: 6px; }
 .rk-step-info { display: grid; gap: 1px; flex: 1; min-width: 0; }
-.rk-step-info small { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; }
+.rk-step-info small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.rk-step-info small svg { vertical-align: -2px; }
+.rk-step-info small .rk-oro { vertical-align: 0; margin-left: 1px; }
 .rk-step.next .rk-step-info b { color: var(--muted); }
 .rk-step-side { display: grid; justify-items: end; gap: 4px; }
 .rk-here { font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--lg); color: #fff; }
@@ -2113,21 +2117,21 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .match-over .recap { gap: 4px; }
 .match-over .recap li {
   display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 7px 10px; text-align: left;
-  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-left-width: 4px; animation: recap-in 0.35s ease-out both;
+  background: var(--surface); border: 1px solid var(--line); border-left-width: 4px; animation: recap-in 0.35s ease-out both;
 }
 @keyframes recap-in { from { opacity: 0; transform: translateX(-10px); } }
-.rc-n { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 900; background: rgba(255, 255, 255, 0.08); }
+.rc-n { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 900; background: var(--surface-3); }
 .recap li.rd-player .rc-n { background: var(--win); color: #fff; }
 .recap li.rd-cpu .rc-n { background: var(--lose); color: #fff; }
 .recap li.rd-tie .rc-n { background: var(--tie); color: #1b1b1b; }
 .rc-stat { display: grid; line-height: 1.15; font-weight: 800; font-size: 13.5px; }
 .rc-stat small { font-size: 11px; font-weight: 600; }
 .rc-vals { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
-.rc-vals b { font-size: 14px; font-weight: 800; color: #9aa0ab; white-space: nowrap; }
+.rc-vals b { font-size: 14px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .rc-vals b small { font-size: 10px; font-weight: 800; opacity: 0.8; }
-.rc-vals b.w { color: #fff; }
-.recap li.rd-player .rc-vals b.w { color: color-mix(in srgb, var(--win) 60%, #fff); }
-.recap li.rd-cpu .rc-vals b.w { color: color-mix(in srgb, var(--lose) 55%, #fff); }
+.rc-vals b.w { color: var(--text); }
+.recap li.rd-player .rc-vals b.w { color: color-mix(in srgb, var(--win) 60%, var(--text)); }
+.recap li.rd-cpu .rc-vals b.w { color: color-mix(in srgb, var(--lose) 55%, var(--text)); }
 @media (prefers-reduced-motion: reduce) { .plus-one, .over-icon, .match-over .recap li, .over-hero { animation: none; } .plus-one { display: none; } }
 
 /* impostazioni 2: profilo in evidenza, anteprime del tema, liste con icone colorate */

@@ -105,12 +105,12 @@ export function MatchScreen({
   const pending = useRef<MatchView | null>(null); // round della CPU già giocato, mostrato dopo l'annuncio
   const advanceAt = useRef(0); // sfida tra amici: quando passare alla carta successiva
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true; // anche quando React rimonta il componente (in sviluppo lo fa due volte)
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const history: Round[] = useMemo(
     () => view.history.map((h) => ({ ...h, playerCard: cardOf(h.player), cpuCard: cardOf(h.cpu) })),
