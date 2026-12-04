@@ -30,6 +30,9 @@ import {
   deckCapsOf,
   FREE_CAPS,
   withDecks,
+  withRankedDecks,
+  rankedDeck,
+  rankedActiveSlot,
   openPack,
   bumpStats,
   resetProgress,
@@ -337,6 +340,8 @@ export default function App() {
   // ultima partita contro la CPU, per la rivincita
   const lastStart = useRef<{ deck: Card[]; slot: number; mode: MatchMode } | null>(null);
   const [starting, setStarting] = useState(false);
+  // pagina Mazzi aperta su un mazzo preciso (es. il mazzo della Ranked da sistemare)
+  const [builderSlot, setBuilderSlot] = useState<number | null>(null);
 
   // partita contro la CPU con il mazzo in uso: se è incompleto lo completiamo noi, se non è valido si va ai mazzi
   // Partita veloce: nella classica si gioca subito con il mazzo in uso (se è incompleto lo completiamo noi,
@@ -660,15 +665,19 @@ export default function App() {
 
   async function startRanked() {
     if (starting || queue) return;
-    const deck = savedDeck(progress);
+    // si gioca con il mazzo della Ranked scelto (4 o 5); finché non è completo, con il mazzo in uso
+    const deck = rankedDeck(progress);
+    const rankedTab = DECK_SLOTS + rankedActiveSlot(progress);
     if (deck.length < DECK_SIZE) {
       setToast(t("rk_deckNeeded"));
+      setBuilderSlot(rankedTab);
       go("builder");
       return;
     }
     // in Ranked il mazzo deve rispettare i limiti del campionato (fuori dalla Ranked le Oro sono libere)
     if (deckProblems(deck, CLASSIC, deckCapsOf(progress)).length) {
       setToast(t("rk_deckLeague", { league: leagueName(leagueOf(progress.ranked?.points ?? 0), t) }));
+      setBuilderSlot(rankedTab);
       go("builder");
       return;
     }
@@ -824,9 +833,14 @@ export default function App() {
   }
 
   // i 3 mazzi salvati (stile Clash Royale)
-  function saveDecks(decks: string[][], active: number) {
-    setProgress((p) => withDecks(p, decks, active));
-    if (account.online) void server({ action: "set_decks", decks, active });
+  // e i 2 mazzi della Ranked (4 e 5), salvati a parte
+  function saveDecks(decks: string[][], active: number, ranked?: string[][], rankedActive?: number) {
+    setProgress((p) => {
+      const next = withDecks(p, decks, active);
+      return ranked ? withRankedDecks(next, ranked, rankedActive) : next;
+    });
+    if (account.online)
+      void server(ranked ? { action: "set_decks", decks, active, ranked, rankedActive } : { action: "set_decks", decks, active });
   }
 
   // "Continua" a fine partita: i premi sono già stati assegnati all'ultimo round.
@@ -1135,6 +1149,7 @@ export default function App() {
 
   // cambio schermata dai pulsanti di navigazione, con tocco sonoro e vibrazione leggera
   const go = (s: Screen) => {
+    if (s !== "builder") setBuilderSlot(null);
     if (s !== screen) {
       sfx("tap");
       haptic("light");
@@ -1291,7 +1306,7 @@ export default function App() {
             />
           )}
           {screen === "builder" && (
-            <DeckBuilderScreen progress={progress} onSave={saveDecks} />
+            <DeckBuilderScreen progress={progress} onSave={saveDecks} startSlot={builderSlot ?? undefined} />
           )}
           {screen === "pick" && pick && (
             <DeckBuilderScreen

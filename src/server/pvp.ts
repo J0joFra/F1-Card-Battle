@@ -1,5 +1,5 @@
 import { STATS } from '../game/cards';
-import { activeSlot, boostsOf, deckCapsOf, deckSlots, seriesDecks, spendBoost } from '../game/collection';
+import { boostsOf, deckCapsOf, rankedDeckIds, seriesDecks, spendBoost } from '../game/collection';
 import type { MatchRewards } from '../game/match';
 import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, leagueRange, rankedOf } from '../game/ranked';
 import {
@@ -434,10 +434,10 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
       // già in una gara (app riaperta, doppio tocco): si rientra in quella
       const active = await activeRankedResponse(store, now);
       if (active) return active;
-      // si gioca con il mazzo in uso
+      // si gioca con il mazzo della Ranked scelto (4 o 5); finché non c'è, con il mazzo in uso
       const p = await myProgress(store);
       // in Ranked valgono i limiti di rarità del campionato
-      const deck = validDeck(deckSlots(p)[activeSlot(p)], p, undefined, deckCapsOf(p)).map((c) => c.id);
+      const deck = validDeck(rankedDeckIds(p), p, undefined, deckCapsOf(p)).map((c) => c.id);
       const row = { name: store.me.name, points: rankedOf(p).points, deck, date: req.date };
       const { joinedAt } = await store.queueJoin(row, now);
       return tryPair(store, ctx, { ...row, joinedAt });

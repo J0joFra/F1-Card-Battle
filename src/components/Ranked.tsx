@@ -308,7 +308,7 @@ export function RankPlate({ rank, big = false }: { rank: number; big?: boolean }
 }
 
 // Condividi il tuo profilo (immagine per storie e post di Instagram, WhatsApp…)
-export function ShareProfileButton({ profile, username, points, rank }: { profile: PlayerProfile; username: string | null; points: number; rank: number | null }) {
+export function ShareProfileButton({ profile, username, points, rank, icon }: { profile: PlayerProfile; username: string | null; points: number; rank: number | null; icon?: boolean }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   async function share() {
@@ -332,6 +332,12 @@ export function ShareProfileButton({ profile, username, points, rank }: { profil
       setBusy(false);
     }
   }
+  if (icon)
+    return (
+      <button className="rk-share-ic" onClick={() => void share()} disabled={busy} aria-label={t('rk_shareProfile')} title={t('rk_shareProfile')}>
+        <Share2 size={17} strokeWidth={2.6} />
+      </button>
+    );
   return (
     <button className="btn ghost block rk-share" onClick={() => void share()} disabled={busy}>
       <Share2 size={18} /> {busy ? '…' : t('rk_shareProfile')}

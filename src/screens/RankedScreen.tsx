@@ -1,6 +1,6 @@
 import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, RANKED_POINTS, leagueProgress, rankedOf } from '../game/ranked';
+import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import { LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, leagueName } from '../components/Ranked';
 import type { PlayerProfile } from '../game/profile';
@@ -41,6 +41,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
             <User size={15} strokeWidth={3} /> {onlineNow}
           </span>
         )}
+        {online && profile && <ShareProfileButton icon profile={profile} username={username ?? null} points={points} rank={rank ?? null} />}
         <button className="rk-emblem" onClick={() => setIntro(true)} aria-label={t('rk_replay')} title={t('rk_replay')}>
           <LeagueBadge league={league} size={112} />
         </button>
@@ -63,13 +64,6 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
             {t('rk_needProfile')}
           </button>
         )}
-        {online && profile && <ShareProfileButton profile={profile} username={username ?? null} points={points} rank={rank ?? null} />}
-        <ul className="odds-chips rk-rules">
-          <li>⚔️ {t('rk_ruleFormat')}</li>
-          <li>🏆 {t('rk_rulePoints', { w: RANKED_POINTS.player, d: RANKED_POINTS.draw, l: `−${-RANKED_POINTS.cpu}` })}</li>
-          <li>🃏 {t('rk_ruleFirst')}</li>
-          <li>🛡️ {t('rk_ruleFloor')}</li>
-        </ul>
       </section>
 
       <section className="panel rk-road">
