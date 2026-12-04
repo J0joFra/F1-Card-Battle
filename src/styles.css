@@ -1741,13 +1741,16 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
   border: 1px solid color-mix(in srgb, var(--lg) 50%, #000);
   box-shadow: 0 12px 30px color-mix(in srgb, var(--lg) 30%, rgba(0, 0, 0, 0.35));
   animation: hero-in 0.45s ease-out both;
+  isolation: isolate; contain: paint;
 }
 .garage.hero .garage-help { top: 10px; right: 10px; }
 .garage.hero .garage-help .icon-btn, .garage.hero .garage-help button { color: #fff; background: rgba(255, 255, 255, 0.12); border-color: transparent; }
+/* le righe scorrono spostando il livello (transform), non lo sfondo: così il riquadro non viene ridipinto
+   a ogni fotogramma (su alcuni Android, dopo qualche partita, lo sfondo del riquadro spariva a scatti) */
 .hero-lines {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  position: absolute; top: 0; bottom: 0; left: 0; right: -96px; pointer-events: none; opacity: 0.5;
   background: repeating-linear-gradient(100deg, transparent 0 46px, rgba(255, 255, 255, 0.06) 46px 48px);
-  animation: hero-speed 1.6s linear infinite;
+  animation: hero-speed 1.6s linear infinite; will-change: transform;
 }
 .garage.hero > *:not(.hero-lines):not(.kerb):not(.garage-help) { position: relative; }
 .garage.hero .garage-help { position: absolute; }
@@ -1756,6 +1759,9 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .garage.hero .fan-1 { transform: translateX(-50%) rotate(-13deg) translateX(-30px); }
 .garage.hero .fan-2 { transform: translateX(-50%) rotate(13deg) translateX(30px); }
 .garage.hero .fan-card { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+/* nel garage le card stanno ferme: bordo che gira, riflesso olografico e scintillii ridipingevano il riquadro
+   a ogni fotogramma (sotto ombra e galleggiamento) e su alcuni telefoni lo sfondo del riquadro spariva a scatti */
+.garage.hero .card, .garage.hero .card::after, .garage.hero .card-art::after, .garage.hero .card-art > .holo { animation: none; }
 .hero-stats { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 12px; color: rgba(255, 255, 255, 0.9); }
 .hero-stats span { padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); }
 .hero-stats b { color: #fff; font-weight: 900; }
@@ -1766,7 +1772,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
   background: repeating-linear-gradient(90deg, #e10600 0 18px, #fff 18px 36px);
 }
 @keyframes hero-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
-@keyframes hero-speed { from { background-position: 0 0; } to { background-position: -96px 0; } }
+@keyframes hero-speed { from { transform: translateX(0); } to { transform: translateX(-96px); } }
 @keyframes fan-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .hero-lines, .garage.hero .fan, .garage.hero { animation: none; } }
 .home .play-tiles { animation: hero-in 0.45s 0.08s ease-out both; }
