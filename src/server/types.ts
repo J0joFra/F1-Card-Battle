@@ -28,7 +28,7 @@ export type GameRequest =
   | { action: 'support_list' } // amministratori: richieste in attesa, con i dati veri dell'account per confrontarle
   | { action: 'support_resolve'; id: string; approve: boolean } // amministratori: approva (nuovo codice) o rifiuta
   | { action: 'set_deck'; deck: string[] }
-  | { action: 'set_decks'; decks: string[][]; active: number }
+  | { action: 'set_decks'; decks: string[][]; active: number; ranked?: string[][]; rankedActive?: number }
   | { action: 'open_pack'; date?: string }
   | { action: 'buy_pack'; kind?: PackKind; date?: string }
   | { action: 'store'; date: string }

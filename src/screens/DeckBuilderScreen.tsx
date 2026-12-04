@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Card, Rarity, StatKey } from '../types';
-import { ArrowLeft, Check, Dices, Gauge, LayoutGrid, List, Minus, Play, Plus, Search, Trash2, X, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, Dices, Gauge, LayoutGrid, List, Minus, Play, Plus, Search, Trash2, Trophy, X, Sparkles } from 'lucide-react';
 import { STATS, formatStat, rarityLabel, statLabel, statShort } from '../game/cards';
 import { useI18n } from '../lib/i18n';
 import { HelpButton } from '../components/TutorialSection';
 import { CardView } from '../components/CardView';
 import { FlipCard } from '../components/FlipCard';
 import { useProgressive } from '../hooks/useProgressive';
-import { DECK_SLOTS, FREE_CAPS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, savedDeck, type Progress } from '../game/collection';
+import { DECK_SLOTS, FREE_CAPS, RANKED_SLOTS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, rankedActiveSlot, savedDeck, savedRankedDeck, type Progress } from '../game/collection';
 import { LEAGUE_MAX_TOP, leagueOf } from '../game/ranked';
 import { leagueName } from '../components/Ranked';
 import { DECK_SIZE, percentile } from '../game/engine';
@@ -16,7 +16,9 @@ import type { TKey } from '../lib/i18n';
 
 interface Props {
   progress: Progress;
-  onSave?: (decks: string[][], active: number) => void; // pagina Mazzi: salva i 3 mazzi e lo slot in uso
+  // pagina Mazzi: salva i 3 mazzi con lo slot in uso e i 2 mazzi della Ranked con quello scelto
+  onSave?: (decks: string[][], active: number, ranked: string[][], rankedActive: number) => void;
+  startSlot?: number; // linguetta da aprire (0-2 mazzi, 3-4 mazzi della Ranked)
   // partita a tema (modalità o sfida del giorno): un solo mazzo con le card adatte, poi «Gioca»
   mode?: MatchMode;
   onPlay?: (deck: Card[]) => void;
@@ -67,7 +69,7 @@ function savedView(): View {
   }
 }
 
-export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, onBack, title, banner }: Props) {
+export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC, onPlay, onBack, title, banner }: Props) {
   const { t } = useI18n();
   const themed = !!onPlay;
   // le card che si possono usare: tutte quelle possedute, o solo quelle adatte alla modalità
@@ -76,52 +78,65 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
   const maxOro = FREE_CAPS;
   const rankedCaps = deckCapsOf(progress);
   const league = leagueOf(progress.ranked?.points ?? 0);
-  // 3 mazzi salvati (stile Clash Royale): si passa dall'uno all'altro con le linguette 1-2-3
-  const [slot, setSlot] = useState(() => (themed ? 0 : activeSlot(progress)));
+  // 3 mazzi salvati (stile Clash Royale) con le linguette 1-2-3, più i 2 mazzi della Ranked (🏆4, 🏆5):
+  // quelli valgono solo in Ranked, con i limiti del campionato, e non devono essere diversi dagli altri
+  const isRanked = (i: number) => !themed && i >= DECK_SLOTS;
+  const capsOf = (i: number) => (isRanked(i) ? rankedCaps : maxOro);
+  const firstSlot = themed ? 0 : startSlot !== undefined && startSlot >= 0 && startSlot < DECK_SLOTS + RANKED_SLOTS ? startSlot : activeSlot(progress);
+  const [slot, setSlot] = useState(firstSlot);
+  // ultimo mazzo scelto tra 1-3 (quello in uso) e tra i 2 della Ranked
+  const [classicActive, setClassicActive] = useState(() => (firstSlot < DECK_SLOTS ? firstSlot : activeSlot(progress)));
+  const [rankedActive, setRankedActive] = useState(() => (firstSlot >= DECK_SLOTS ? firstSlot - DECK_SLOTS : rankedActiveSlot(progress)));
+  // gli altri mazzi tra 1-3: il mazzo in modifica deve restare diverso da loro (Ranked e mazzi a tema esclusi)
+  const othersOf = (all: Card[][], i: number) => (themed || isRanked(i) ? [] : all.slice(0, DECK_SLOTS).filter((_, j) => j !== i));
+  const fillSlot = (all: Card[][], i: number, d: Card[]) => autoFillDeck(progress, d, Math.random, othersOf(all, i), capsOf(i));
   // uno slot vuoto (o incompleto) lo completiamo noi la prima volta che lo apri: si gioca subito
   const [initial] = useState(() => {
     if (themed) return { drafts: [fillDeck(usable, [], mode, Math.random, true, [], false, maxOro)] };
-    const active = activeSlot(progress);
-    const saved = Array.from({ length: DECK_SLOTS }, (_, i) => savedDeck(progress, i));
-    return {
-      drafts: saved.map((d, i) =>
-        i === active && d.length < DECK_SIZE ? autoFillDeck(progress, d, Math.random, saved.filter((_, j) => j !== i)) : d,
-      ),
-    };
+    const saved = [
+      ...Array.from({ length: DECK_SLOTS }, (_, i) => savedDeck(progress, i)),
+      ...Array.from({ length: RANKED_SLOTS }, (_, i) => savedRankedDeck(progress, i)),
+    ];
+    return { drafts: saved.map((d, i) => (i === firstSlot && d.length < DECK_SIZE ? fillSlot(saved, i, d) : d)) };
   });
   const [drafts, setDrafts] = useState<Card[][]>(initial.drafts);
-  const [visited] = useState(() => new Set([activeSlot(progress)]));
+  const [visited] = useState(() => new Set([firstSlot]));
   const deck = drafts[slot];
-  // gli altri mazzi: il mazzo in modifica deve restare diverso da loro (nei mazzi a tema non conta)
-  const others = themed ? [] : drafts.filter((_, i) => i !== slot);
+  const caps = capsOf(slot);
+  const others = othersOf(drafts, slot);
   const setDeck = (next: Card[] | ((d: Card[]) => Card[])) =>
     setDrafts((all) => all.map((d, i) => (i === slot ? (typeof next === 'function' ? next(d) : next) : d)));
 
   // salvataggio automatico: poco dopo ogni modifica e quando si lascia la pagina
   const pending = useRef<{ decks: string[][]; active: number } | null>(null);
+  const pendingRanked = useRef<{ decks: string[][]; active: number } | null>(null);
   const lastSaved = useRef(
-    JSON.stringify([Array.from({ length: DECK_SLOTS }, (_, i) => savedDeck(progress, i).map((c) => c.id)), activeSlot(progress)])
+    JSON.stringify([
+      Array.from({ length: DECK_SLOTS }, (_, i) => savedDeck(progress, i).map((c) => c.id)),
+      activeSlot(progress),
+      Array.from({ length: RANKED_SLOTS }, (_, i) => savedRankedDeck(progress, i).map((c) => c.id)),
+      rankedActiveSlot(progress),
+    ]),
   );
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
   const flush = () => {
-    const p = pending.current;
+    const p = pending.current, r = pendingRanked.current;
     pending.current = null;
-    if (!p || !saveRef.current) return;
-    const key = JSON.stringify([p.decks, p.active]);
+    pendingRanked.current = null;
+    if (!p || !r || !saveRef.current) return;
+    const key = JSON.stringify([p.decks, p.active, r.decks, r.active]);
     if (key === lastSaved.current) return;
     lastSaved.current = key;
-    saveRef.current(p.decks, p.active);
+    saveRef.current(p.decks, p.active, r.decks, r.active);
   };
   useEffect(() => {
     if (themed) return;
-    pending.current = {
-      decks: drafts.map((d) => d.map((c) => c.id)),
-      active: slot,
-    };
+    pending.current = { decks: drafts.slice(0, DECK_SLOTS).map((d) => d.map((c) => c.id)), active: classicActive };
+    pendingRanked.current = { decks: drafts.slice(DECK_SLOTS).map((d) => d.map((c) => c.id)), active: rankedActive };
     const id = setTimeout(flush, 700);
     return () => clearTimeout(id);
-  }, [drafts, slot]);
+  }, [drafts, classicActive, rankedActive]);
   useEffect(() => () => flush(), []);
 
   function openSlot(i: number) {
@@ -129,10 +144,12 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
     if (!visited.has(i)) {
       visited.add(i);
       if (drafts[i].length < DECK_SIZE) {
-        setDrafts((all) => all.map((d, j) => (j === i ? refill(d, all.filter((_, k) => k !== j)) : d)));
+        setDrafts((all) => all.map((d, j) => (j === i ? fillSlot(all, j, d) : d)));
       }
     }
     setSlot(i);
+    if (isRanked(i)) setRankedActive(i - DECK_SLOTS);
+    else setClassicActive(i);
   }
   const [query, setQuery] = useState('');
   const [rarityF, setRarityF] = useState<Rarity | 'tutte'>('tutte');
@@ -145,12 +162,12 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
       /* niente memoria: va bene lo stesso */
     }
   };
-  const problems = [...deckProblems(deck, mode, maxOro), ...(themed ? [] : decksProblems(drafts, slot))];
-  const refill = (d: Card[], rest: Card[][] = others) =>
-    themed ? fillDeck(usable, d, mode, Math.random, false, [], false, maxOro) : autoFillDeck(progress, d, Math.random, rest);
+  const problems = [...deckProblems(deck, mode, caps), ...(themed || isRanked(slot) ? [] : decksProblems(drafts.slice(0, DECK_SLOTS), slot))];
+  const refill = (d: Card[]) =>
+    themed ? fillDeck(usable, d, mode, Math.random, false, [], false, maxOro) : autoFillDeck(progress, d, Math.random, others, caps);
   // completa con le card dalla valutazione più alta, sempre nei limiti di rarità
-  const fillBest = (d: Card[]) => fillDeck(usable, d, mode, Math.random, true, themed ? [] : others, false, maxOro);
-  const blockOf = (c: Card) => addBlock(deck, c, mode, others, maxOro);
+  const fillBest = (d: Card[]) => fillDeck(usable, d, mode, Math.random, true, others, false, caps);
+  const blockOf = (c: Card) => addBlock(deck, c, mode, others, caps);
 
   // ordina per rarità (dalla più rara) o per una metrica (dal valore migliore)
   const rows = useMemo(() => {
@@ -185,7 +202,7 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
   }, [usable]);
 
   const toggle = (c: Card) =>
-    setDeck((d) => (d.some((x) => x.id === c.id) ? d.filter((x) => x.id !== c.id) : !addBlock(d, c, mode, others, maxOro) ? [...d, c] : d));
+    setDeck((d) => (d.some((x) => x.id === c.id) ? d.filter((x) => x.id !== c.id) : !addBlock(d, c, mode, others, caps) ? [...d, c] : d));
 
   // per ogni metrica, il valore migliore presente nel mazzo: aiuta a vedere i punti deboli
   const bestInDeck = (key: StatKey) => {
@@ -209,16 +226,21 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
       {!themed && (
         <div className="deck-tabs" role="tablist" aria-label={t('deck_slots')}>
           {drafts.map((d, i) => {
-            const ok = d.length === DECK_SIZE && !deckProblems(d, CLASSIC, maxOro).length && !decksProblems(drafts, i).length;
+            const ok =
+              d.length === DECK_SIZE &&
+              !deckProblems(d, CLASSIC, capsOf(i)).length &&
+              (isRanked(i) || !decksProblems(drafts.slice(0, DECK_SLOTS), i).length);
             return (
               <button
                 key={i}
                 role="tab"
                 aria-selected={i === slot}
-                className={i === slot ? 'on' : ''}
+                className={`${i === slot ? 'on' : ''} ${isRanked(i) ? 'dt-ranked' : ''} ${i === DECK_SLOTS ? 'dt-first-ranked' : ''}`}
                 onClick={() => openSlot(i)}
+                title={isRanked(i) ? t('db_rankedTab') : undefined}
               >
                 <span className="dt-num">
+                  {isRanked(i) && <Trophy size={12} />}
                   {i + 1}
                   {ok && <Check size={12} />}
                 </span>
@@ -247,7 +269,7 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
           {mode.kind !== 'rarity' && (
             <div className="deck-limits">
               <small className="limits-label">{t('deck_limitsLabel')}</small>
-              {rarityCaps(deck, maxOro).map(([r, n]) => {
+              {rarityCaps(deck, caps).map(([r, n]) => {
               const used = deck.filter((c) => c.rarity === r).length;
               return (
                 <span key={r} className={`limit ${used > n ? 'over' : ''}`} title={t('deck_maxRarity', { n, r: rarityLabel(r) })}>
@@ -257,16 +279,12 @@ export function DeckBuilderScreen({ progress, onSave, mode = CLASSIC, onPlay, on
               })}
             </div>
           )}
-          {/* questo mazzo si può usare anche in Ranked? (lì valgono i limiti del campionato) */}
-          {!themed && deck.length === DECK_SIZE && (
-            deckProblems(deck, CLASSIC, rankedCaps).length ? (
-              <small className="deck-ranked no">
-                🏆 {t('db_rankedNo', { league: leagueName(league, t), n: rankedCaps.oro })}
-                {LEAGUE_MAX_TOP[league] === 0 && <> · {t('rk_noTop')}</>}
-              </small>
-            ) : (
-              <small className="deck-ranked ok">🏆 {t('db_rankedOk', { league: leagueName(league, t) })}</small>
-            )
+          {/* mazzi 4 e 5: solo Ranked, con i limiti del campionato */}
+          {isRanked(slot) && (
+            <small className="deck-ranked ok">
+              🏆 {t('db_rankedOnly', { league: leagueName(league, t) })}
+              {LEAGUE_MAX_TOP[league] === 0 && <> · {t('rk_noTop')}</>}
+            </small>
           )}
         </div>
         <div className="deck-cards">

@@ -12,6 +12,7 @@ import {
   starterProgress,
   withDecks,
   deckSlots,
+  withRankedDecks,
   savedDecks,
   type Progress,
 } from '../game/collection';
@@ -331,7 +332,9 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
 
     case 'set_decks':
       return withProfile(store, ctx, (p) => {
-        const next = withDecks(p, Array.isArray(req.decks) ? req.decks : [], req.active);
+        const base = withDecks(p, Array.isArray(req.decks) ? req.decks : [], req.active);
+        // i 2 mazzi della Ranked (app nuove): a parte, fuori dalla regola dei mazzi diversi
+        const next = req.ranked !== undefined ? withRankedDecks(base, req.ranked, req.rankedActive) : base;
         // i mazzi devono restare diversi tra loro; si accettano però i passi che sistemano mazzi già troppo simili
         const overlap = decksOverlap(savedDecks(next));
         if (overlap > 0 && overlap > decksOverlap(savedDecks(p))) throw new GameError('decks_similar');

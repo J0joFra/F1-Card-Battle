@@ -1643,7 +1643,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 @media (min-width: 460px) { .pick-grid.compact .flip { zoom: 0.86; } }
 @media (min-width: 560px) { .pick-grid.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pick-grid.compact .flip { zoom: 0.8; } }
 .pick-badge.blocked-badge { background: #555c6b; }
-.deck-limits { display: flex; align-items: center; gap: 6px; flex-basis: 100%; flex-wrap: wrap; }
+.deck-limits { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* mazzi: filtri della lista e vista statistiche (una card per riga, 7 riquadri colorati) */
 .pick-filters { margin-top: -4px; }
@@ -2317,3 +2317,18 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .deck-ranked { display: block; margin-top: 6px; font-size: 12px; font-weight: 700; }
 .deck-ranked.ok { color: #2fbf71; }
 .deck-ranked.no { color: #d9822b; }
+
+/* mazzi 4 e 5: solo Ranked, separati dai mazzi 1-3 */
+.deck-tabs { gap: 6px; }
+.deck-tabs button { padding: 4px 10px; min-width: 0; }
+.deck-tabs button.dt-first-ranked { margin-left: 8px; }
+.deck-tabs button.dt-ranked .dt-num svg { color: var(--gold, #e5b53a); }
+.deck-tabs button.dt-ranked { background: color-mix(in srgb, #e5b53a 10%, var(--card, transparent)); }
+
+/* Ranked: condividi il profilo, in alto a sinistra (di fronte ai giocatori online) */
+.rk-hero > .rk-share-ic {
+  position: absolute; top: 12px; left: 12px; z-index: 2; display: grid; place-items: center;
+  width: 34px; height: 34px; padding: 0; border-radius: 999px; cursor: pointer; color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+}
+.rk-hero > .rk-share-ic:disabled { opacity: 0.5; }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CARD_BY_ID, STATS } from '../game/cards';
 import { PACK_TYPES, storePrice, teamOfDay } from '../game/shop';
 import { FREE_CAPS, deckCapsOf, maxOroOf, normalizeProgress, starterProgress, withDecks, type Progress } from '../game/collection';
-import { autoFillDeck, autoFillDecks, savedDecks } from '../game/collection';
+import { autoFillDeck, autoFillDecks, rankedDeckIds, savedDecks, withRankedDecks } from '../game/collection';
 import { dailyChallenge, dailyLoanDeck, seededRng, themeMode, themePool } from '../game/daily';
 import { deckProblems, decksProblems } from '../game/deckRules';
 import { hashRecoveryCode, usernameOf } from '../game/profile';
@@ -959,6 +959,14 @@ describe('server: mazzi diversi ed eliminazione account', () => {
     const same = [good[0], good[0], []];
     await expect(call(me, { action: 'set_decks', decks: same, active: 0 })).rejects.toThrow('decks_similar');
     await call(me, { action: 'set_decks', decks: good, active: 0 });
+    // i mazzi 4 e 5 (solo Ranked) non contano nella regola: possono essere uguali ai mazzi 1-3
+    const saved = await call(me, { action: 'set_decks', decks: good, active: 1, ranked: [good[0], good[0]], rankedActive: 1 });
+    expect(saved.progress!.rankedDecks).toEqual([good[0], good[0]]);
+    expect(saved.progress!.rankedActive).toBe(1);
+    expect(saved.progress!.activeDeck).toBe(1);
+    expect(rankedDeckIds(saved.progress!)).toEqual(good[0]);
+    // senza mazzi della Ranked completi si usa il mazzo in uso (app vecchie)
+    expect(rankedDeckIds(withRankedDecks(saved.progress!, [[], []], 0))).toEqual(good[1]);
     // mazzi vecchi troppo simili (salvati prima della regola): togliere card è permesso anche se non basta ancora
     db.profiles.set('me', { progress: withDecks(p, [good[0], good[0], good[0]], 0), version: 2 });
     await call(me, { action: 'set_decks', decks: [good[0], good[0].slice(0, 3), good[0]], active: 0 });
