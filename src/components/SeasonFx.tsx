@@ -4,8 +4,8 @@ import type { Season } from '../lib/season';
 // Decorazioni delle feste che scendono (o volano) sullo sfondo. Leggere: poche, solo CSS, mai durante la partita.
 const FX: Record<Season, { items: string[]; motion: 'fall' | 'fly'; count: number }> = {
   halloween: { items: ['🦇', '🦇', '🎃', '🦇', '👻'], motion: 'fly', count: 9 },
-  winter: { items: ['❄', '❅', '❆'], motion: 'fall', count: 18 },
-  christmas: { items: ['❄', '❅', '❆', '✨', '❄', '🎁'], motion: 'fall', count: 18 },
+  winter: { items: ['❄', '❅', '❆'], motion: 'fall', count: 12 },
+  christmas: { items: ['❄', '❅', '❆', '✨', '❄', '🎁'], motion: 'fall', count: 12 },
   easter: { items: ['🌸', '🌼', '🌸', '🥚', '🌷'], motion: 'fall', count: 12 },
 };
 

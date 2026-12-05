@@ -52,8 +52,7 @@
 html, body { margin: 0; color: var(--text); background: var(--bg); }
 body {
   min-height: 100dvh;
-  background: radial-gradient(120% 60% at 50% -10%, var(--bg-glow), transparent 60%), var(--bg);
-  background-attachment: fixed;
+  background: radial-gradient(120% 60% at 50% -10%, var(--bg-glow), transparent 60%) 0 0 / 100% 100vh no-repeat, var(--bg);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
@@ -1138,8 +1137,8 @@ b.over-pack { color: #e8b931; }
 /* sopra i contenuti ma sotto la barra in alto, quella in basso e le finestre; non si possono toccare */
 .season-fx { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
 .season-fx span { position: absolute; font-size: var(--size); line-height: 1; opacity: 0.55; will-change: transform; }
-.fx-fall span { left: var(--x); top: -40px; color: #fff; text-shadow: 0 0 6px rgba(255, 255, 255, 0.6); animation: fx-fall var(--dur) linear var(--delay) infinite; }
-:root[data-theme='light'] .fx-fall span { color: #9cc7f2; text-shadow: 0 0 2px rgba(40, 90, 150, 0.5); }
+.fx-fall span { left: var(--x); top: -40px; color: #fff; animation: fx-fall var(--dur) linear var(--delay) infinite; }
+:root[data-theme='light'] .fx-fall span { color: #9cc7f2; }
 @keyframes fx-fall {
   0% { transform: translate(0, 0) rotate(0deg); }
   50% { transform: translate(var(--sway), 55vh) rotate(180deg); }
@@ -1741,7 +1740,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
   border: 1px solid color-mix(in srgb, var(--lg) 50%, #000);
   box-shadow: 0 12px 30px color-mix(in srgb, var(--lg) 30%, rgba(0, 0, 0, 0.35));
   animation: hero-in 0.45s ease-out both;
-  isolation: isolate; contain: paint;
+  isolation: isolate; contain: paint; transform: translateZ(0); backface-visibility: hidden;
 }
 .garage.hero .garage-help { top: 10px; right: 10px; }
 .garage.hero .garage-help .icon-btn, .garage.hero .garage-help button { color: #fff; background: rgba(255, 255, 255, 0.12); border-color: transparent; }
@@ -1758,10 +1757,11 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .garage.hero .fan-card .card { width: 104px; }
 .garage.hero .fan-1 { transform: translateX(-50%) rotate(-13deg) translateX(-30px); }
 .garage.hero .fan-2 { transform: translateX(-50%) rotate(13deg) translateX(30px); }
-.garage.hero .fan-card { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+.garage.hero .fan-card .card { box-shadow: 0 10px 18px rgba(0, 0, 0, 0.5); }
 /* nel garage le card stanno ferme: bordo che gira, riflesso olografico e scintillii ridipingevano il riquadro
    a ogni fotogramma (sotto ombra e galleggiamento) e su alcuni telefoni lo sfondo del riquadro spariva a scatti */
 .garage.hero .card, .garage.hero .card::after, .garage.hero .card-art::after, .garage.hero .card-art > .holo { animation: none; }
+.garage.hero .card-art > .holo { mix-blend-mode: normal; opacity: 0.18; }
 .hero-stats { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 12px; color: rgba(255, 255, 255, 0.9); }
 .hero-stats span { padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); }
 .hero-stats b { color: #fff; font-weight: 900; }
@@ -1771,7 +1771,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
   position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
   background: repeating-linear-gradient(90deg, #e10600 0 18px, #fff 18px 36px);
 }
-@keyframes hero-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes hero-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: translateZ(0); } }
 @keyframes hero-speed { from { transform: translateX(0); } to { transform: translateX(-96px); } }
 @keyframes fan-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .hero-lines, .garage.hero .fan, .garage.hero { animation: none; } }
