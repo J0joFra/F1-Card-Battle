@@ -1822,7 +1822,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .rk-hero { position: relative; overflow: hidden; isolation: isolate;
   background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--lg) 42%, var(--surface)), var(--surface) 75%); }
 .rk-hero > *:not(.rk-pattern) { position: relative; z-index: 1; }
-.rk-pattern { position: absolute; inset: 0; z-index: 0; opacity: 0.16; pointer-events: none; animation: rk-drift 18s linear infinite; }
+.rk-pattern { position: absolute; inset: 0; z-index: 0; opacity: 0.16; pointer-events: none; }
 .lg-okj .rk-pattern, .lg-ok .rk-pattern, .lg-kz .rk-pattern {
   background: conic-gradient(var(--text) 25%, transparent 0 50%, var(--text) 0 75%, transparent 0) 0 0 / 28px 28px;
   -webkit-mask: linear-gradient(transparent 45%, #000); mask: linear-gradient(transparent 45%, #000); }
@@ -1832,7 +1832,6 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .lg-f2 .rk-pattern { background: repeating-linear-gradient(45deg, var(--text) 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, var(--text) 0 2px, transparent 2px 7px); opacity: 0.08; }
 .lg-f1 .rk-pattern { background: repeating-conic-gradient(from 0deg at 50% 0%, #ffd54a 0 5deg, transparent 5deg 12deg); opacity: 0.22; animation: none; }
 .lg-f1.rk-hero { border-color: #ffd54a; }
-@keyframes rk-drift { to { background-position: 280px 140px; } }
 .rk-emblem { background: none; border: 0; padding: 0; cursor: pointer; animation: rk-float 4s ease-in-out infinite; }
 @keyframes rk-float { 50% { transform: translateY(-5px); } }
 .rk-hero .bar > div { background: linear-gradient(90deg, color-mix(in srgb, var(--lg) 70%, #fff), var(--lg)); }
@@ -2338,3 +2337,9 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
   background: color-mix(in srgb, var(--text) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
 }
 .rk-hero > .rk-share-ic:disabled { opacity: 0.5; }
+
+/* Riquadri grandi con sfondo decorato (Ranked, Negozio): ognuno su un livello grafico suo, come il garage in Home.
+   Su alcuni Android, dopo qualche partita, il telefono saltava il disegno di questi sfondi e la pagina lampeggiava
+   di bianco. Le animazioni che ridipingono a ogni fotogramma (ombre pulsanti, sfondi che scorrono) sono ferme. */
+.rk-hero, .shop-hero, .login-reward, .ad-reward, .rk-road { transform: translateZ(0); backface-visibility: hidden; contain: paint; }
+.lr-day.today { animation: none; }
