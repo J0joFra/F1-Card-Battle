@@ -1,16 +1,17 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { askConfirm } from '../components/ConfirmDialog';
 
 /*
- * Voto e commento su Google Play dentro il gioco (solo app Android).
+ * Voto su Google Play (solo app Android), chiesto con una finestra del gioco: se il giocatore accetta
+ * si apre la pagina del gioco sul Play Store.
+ * Niente più In-App Review di Google: apriva una schermata trasparente sopra il gioco che, quando Google
+ * decideva di non mostrare la finestra, faceva lampeggiare di bianco la Home dopo la partita.
  * Si chiede solo in un momento felice (una vittoria) e a chi gioca da un po', mai dopo una sconfitta;
  * al massimo una volta ogni REVIEW_GAP_DAYS giorni e REVIEW_MAX_ASKS volte in tutto.
- * Google ha comunque un suo limite e può non mostrare la finestra: non dice se il giocatore ha votato.
  */
-interface PlayReviewPlugin {
-  requestReview(): Promise<void>;
-}
 
-const PlayReview = registerPlugin<PlayReviewPlugin>('PlayReview');
+// pagina del gioco sul Play Store (stessa di shareCard, che però si carica solo quando si condivide)
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.driverclash.app';
 
 export const REVIEW_MIN_WINS = 5;
 export const REVIEW_GAP_DAYS = 30;
@@ -38,7 +39,7 @@ export function canAskReview(wins: number, state: ReviewState, now = Date.now())
   return now - state.at >= REVIEW_GAP_DAYS * 86_400_000;
 }
 
-export async function maybeAskReview(wins: number): Promise<void> {
+export async function maybeAskReview(wins: number, texts: { ask: string; rate: string }): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return;
   const state = readState();
   if (!canAskReview(wins, state)) return;
@@ -47,9 +48,5 @@ export async function maybeAskReview(wins: number): Promise<void> {
   } catch {
     /* senza memoria si chiede lo stesso: Google limita comunque */
   }
-  try {
-    await PlayReview.requestReview();
-  } catch {
-    /* Play Store assente o non disponibile: niente */
-  }
+  if (await askConfirm(texts.ask, { confirmLabel: texts.rate })) window.open(PLAY_URL, '_blank');
 }

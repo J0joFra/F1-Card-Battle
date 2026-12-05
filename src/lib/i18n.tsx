@@ -534,6 +534,7 @@ const it = {
   acc_adminDone: 'Nuovo codice per {user}:',
   acc_adminNoAccount: 'Nessun account con questo username',
   acc_adminError: 'Non è stato possibile creare il codice: {e}',
+  rv_ask: 'Ti piace Driver Clash? Lasciaci un voto su Google Play: ci aiuta tantissimo!', rv_rate: 'Vota ⭐',
 };
 
 export type TKey = keyof typeof it;
@@ -914,6 +915,7 @@ const en: Dict = {
   acc_adminDone: 'New code for {user}:',
   acc_adminNoAccount: 'No account with this username',
   acc_adminError: 'Couldn’t create the code: {e}',
+  rv_ask: 'Enjoying Driver Clash? Leave us a rating on Google Play: it helps a lot!', rv_rate: 'Rate ⭐',
 };
 
 const fr: Dict = {
@@ -1291,6 +1293,7 @@ const fr: Dict = {
   acc_adminDone: 'Nouveau code pour {user} :',
   acc_adminNoAccount: 'Aucun compte avec ce nom d’utilisateur',
   acc_adminError: 'Impossible de créer le code : {e}',
+  rv_ask: 'Tu aimes Driver Clash ? Laisse-nous une note sur Google Play : ça nous aide beaucoup !', rv_rate: 'Noter ⭐',
 };
 
 const es: Dict = {
@@ -1668,6 +1671,7 @@ const es: Dict = {
   acc_adminDone: 'Código nuevo para {user}:',
   acc_adminNoAccount: 'No hay ninguna cuenta con ese nombre de usuario',
   acc_adminError: 'No se pudo crear el código: {e}',
+  rv_ask: '¿Te gusta Driver Clash? Déjanos una valoración en Google Play: ¡nos ayuda muchísimo!', rv_rate: 'Valorar ⭐',
 };
 
 const de: Dict = {
@@ -2045,6 +2049,7 @@ const de: Dict = {
   acc_adminDone: 'Neuer Code für {user}:',
   acc_adminNoAccount: 'Kein Konto mit diesem Benutzernamen',
   acc_adminError: 'Der Code konnte nicht erstellt werden: {e}',
+  rv_ask: 'Gefällt dir Driver Clash? Gib uns eine Bewertung bei Google Play: das hilft uns sehr!', rv_rate: 'Bewerten ⭐',
 };
 
 const DICT: Record<Lang, Dict> = { it, en, fr, es, de };
