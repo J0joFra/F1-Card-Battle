@@ -327,7 +327,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== "home" || !reviewPending.current) return;
     reviewPending.current = false;
-    const id = setTimeout(() => void maybeAskReview(progressRef.current.wins), 1200);
+    const id = setTimeout(() => void maybeAskReview(progressRef.current.wins, { ask: t("rv_ask"), rate: t("rv_rate") }), 1200);
     return () => clearTimeout(id);
   }, [screen]);
   const rewardsRef = useRef<MatchRewards | null>(null);

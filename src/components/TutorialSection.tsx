@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CircleHelp, X } from 'lucide-react';
 import { useI18n, type TKey } from '../lib/i18n';
 
@@ -14,7 +15,9 @@ export function HelpButton({ items, params }: { items: TKey[]; params?: Record<s
       <button className="icon-btn help-btn" onClick={() => setOpen(true)} aria-label={t('tut_title')}>
         <CircleHelp size={20} />
       </button>
-      {open && (
+      {/* nel corpo della pagina: il "?" può stare dentro un riquadro con un livello suo (garage in Home),
+          che altrimenti chiuderebbe la finestra al proprio interno */}
+      {open && createPortal(
         <div className="overlay sheet-backdrop" onClick={() => setOpen(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sheet-grip" />
@@ -33,7 +36,8 @@ export function HelpButton({ items, params }: { items: TKey[]; params?: Record<s
               ))}
             </ol>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
