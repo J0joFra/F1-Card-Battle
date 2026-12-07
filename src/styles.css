@@ -231,9 +231,8 @@ p { line-height: 1.45; }
 .card.rarity-oro::after, .card.rarity-platino::after, .card.rarity-leggendaria::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.18) 45%, transparent 60%);
-  background-size: 250% 100%; animation: shine 3.5s ease-in-out infinite;
+  background-size: 250% 100%; background-position: 50% 0;
 }
-@keyframes shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .card-md { width: 270px; }
 .card-sm { width: 150px; border-width: 2px; border-radius: 14px; }
 .card.clickable { cursor: pointer; transition: transform 0.15s; }
@@ -1103,12 +1102,10 @@ b.over-pack { color: #e8b931; }
 /* platino e leggendaria: riflesso arcobaleno che scorre sull'illustrazione */
 .card.rarity-platino .card-art > .holo, .card.rarity-leggendaria .card-art > .holo { display: block; }
 .card .card-art > .holo {
-  display: none; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: 0.38;
-  background: linear-gradient(115deg, #ff4fa3 0%, #ffd166 18%, #6be4ff 36%, #b46bff 54%, #ff4fa3 72%, #ffd166 90%);
-  background-size: 300% 100%; animation: holo 7s linear infinite;
+  display: none; position: absolute; inset: 0; pointer-events: none; opacity: 0.2;
+  background: linear-gradient(115deg, #ff4fa3 0%, #ffd166 25%, #6be4ff 50%, #b46bff 75%, #ff4fa3 100%);
 }
-.card.rarity-leggendaria .card-art > .holo { opacity: 0.5; }
-@keyframes holo { from { background-position: 0% 0; } to { background-position: 300% 0; } }
+.card.rarity-leggendaria .card-art > .holo { opacity: 0.26; }
 /* nome in oro sulle card leggendarie */
 .card.rarity-leggendaria .card-name {
   background: linear-gradient(90deg, #ffe58a, #ffffff, #ffd166); -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -2079,7 +2076,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .match .stat-chip.used.rd-cpu { border-color: var(--lose); color: color-mix(in srgb, var(--lose) 70%, #fff); }
 .match .banner {
   width: min(400px, 100%); border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 4px solid #8a91a0; text-align: left; backdrop-filter: blur(4px);
+  border-left: 4px solid #8a91a0; text-align: left;
 }
 .match .banner-player { background: linear-gradient(90deg, rgba(47, 191, 113, 0.3), rgba(47, 191, 113, 0.08)); border-color: rgba(47, 191, 113, 0.5); border-left-color: var(--win); }
 .match .banner-cpu, .match .banner-cpu-turn { background: linear-gradient(90deg, rgba(229, 72, 77, 0.3), rgba(229, 72, 77, 0.08)); border-color: rgba(229, 72, 77, 0.45); border-left-color: var(--lose); }
@@ -2343,3 +2340,27 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
    di bianco. Le animazioni che ridipingono a ogni fotogramma (ombre pulsanti, sfondi che scorrono) sono ferme. */
 .rk-hero, .shop-hero, .login-reward, .ad-reward, .rk-road { transform: translateZ(0); backface-visibility: hidden; contain: paint; }
 .lr-day.today { animation: none; }
+
+/* Fascia sotto la barra di stato del telefono: la barra è trasparente, quindi senza questo fondo il testo che
+   scorre ci passa sotto e si sovrappone a ora e icone. Sta sopra pagine e finestre, sotto l'animazione della lega. */
+body::before {
+  content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); z-index: 150; pointer-events: none;
+  background: var(--bg);
+}
+
+/* Fine partita: «Continua» (e «Rivincita») restano fissi in basso, sopra la barra di navigazione del telefono,
+   e il riepilogo scorre dietro. */
+.match-over { padding-bottom: 0; }
+.app.in-match .content:has(.match-over) { padding-bottom: 0; }
+.over-actions {
+  position: sticky; bottom: 0; z-index: 5; margin-top: 2px;
+  padding: 14px 0 calc(var(--safe-bottom) + 10px);
+  background: linear-gradient(transparent, var(--bg) 14px);
+}
+/* riepilogo più compatto, così su quasi tutti i telefoni la fine partita sta in una schermata */
+.match-over { gap: 10px; padding-top: 12px; }
+.match-over .over-hero { padding: 10px 12px 10px; }
+.match-over .over-icon { font-size: 34px; }
+.match-over .over-hero h2 { font-size: 30px; }
+.match-over .over-score b { font-size: 38px; }
+.match-over .recap li { padding-block: 5px; }
