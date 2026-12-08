@@ -70,7 +70,8 @@ p { line-height: 1.45; }
   flex: 1; padding: 12px 16px calc(var(--tabbar-h) + var(--safe-bottom) + 24px);
 }
 .app.in-match .content { padding: calc(var(--safe-top) + 8px) 12px calc(var(--safe-bottom) + 8px); }
-.screen { display: grid; gap: 16px; animation: screen-in 0.22s ease-out; }
+.screen { display: grid; gap: 16px; }
+/* niente animazione d’entrata sull’intera pagina: su Android a volte la pagina restava bianca per un istante */
 @keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* HUD in alto */
@@ -1081,11 +1082,8 @@ b.over-pack { color: #e8b931; }
 .card.rarity-oro { --foil: linear-gradient(135deg, #fff4b8, #e8b931 30%, #9c6f00 55%, #ffe58a 80%, #c4920f); }
 .card.rarity-platino { --foil: linear-gradient(135deg, #e6fffe, #7fe3e0 25%, #b8a8ff 50%, #ffb3e6 70%, #7fe3e0); }
 .card.rarity-leggendaria {
-  --foil: conic-gradient(from var(--spin, 0deg), #b46bff, #ff5ec8, #ffd166, #6be4ff, #b46bff);
-  animation: spin-border 6s linear infinite;
+  --foil: conic-gradient(from 20deg, #b46bff, #ff5ec8, #ffd166, #6be4ff, #b46bff);
 }
-@property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-@keyframes spin-border { to { --spin: 360deg; } }
 
 /* scintillii dorati sull'illustrazione */
 .card.rarity-oro .card-art::after, .card.rarity-leggendaria .card-art::after {
@@ -1249,7 +1247,7 @@ b.over-pack { color: #e8b931; }
     linear-gradient(#2c2f36, #2c2f36) 0 4px / 100% 1.5px no-repeat;
   animation: lights 1.4s steps(2) infinite;
 }
-@keyframes lights { 50% { filter: brightness(1.7) saturate(1.4) drop-shadow(0 0 4px rgba(255, 220, 120, 0.8)); } }
+@keyframes lights { 50% { opacity: 0.55; } }
 :root[data-season='winter'] .tabbar::before, :root[data-season='christmas'] .tabbar::before {
   content: ''; position: absolute; top: -10px; left: 0; right: 0; height: 12px; pointer-events: none;
   background: radial-gradient(ellipse 11px 9px at 50% 100%, #fff 96%, transparent 100%) 0 0 / 16px 12px repeat-x;
@@ -1288,7 +1286,9 @@ b.over-pack { color: #e8b931; }
 .duel-stack .hat { display: none; }
 
 /* ============ Profilo del giocatore ============ */
-.profile-backdrop { z-index: 55; display: flex; justify-content: center; overflow-y: auto; padding: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 24px); background: var(--bg); }
+.profile-backdrop { z-index: 55; display: flex; justify-content: center; overflow-y: auto; padding: calc(var(--safe-top) + 12px) 12px 0; background: var(--bg); }
+/* lo spazio sotto sta dentro la scheda: il padding in fondo a un contenitore che scorre non sempre conta su Android */
+.profile-backdrop > * { padding-bottom: calc(var(--safe-bottom) + 28px); }
 .profile-editor { position: relative; width: 100%; max-width: 440px; display: grid; gap: 16px; align-content: start; }
 .profile-editor h2 { text-align: center; font-size: 24px; font-weight: 900; font-style: italic; margin: 6px 0 0; }
 .profile-editor > p { margin: -8px 0 0; }
@@ -1964,7 +1964,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .shop-hero .pack::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%) -200% 0 / 250% 100% no-repeat;
-  animation: sp-sweep 3.2s ease-in-out infinite;
+  display: none;
 }
 :root[data-season] .shop-hero .pack::after { content: none; }
 .sh-spot { position: absolute; left: -10%; top: -40%; width: 70%; height: 180%; background: conic-gradient(from 160deg at 50% 0%, transparent 0 10deg, rgba(255, 255, 255, 0.1) 18deg 32deg, transparent 40deg); pointer-events: none; }
@@ -1985,11 +1985,8 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .shop-team { background: linear-gradient(180deg, color-mix(in srgb, var(--team) 20%, var(--surface)), var(--surface)); }
 .shop-pack .mini-pack { transform: rotate(-5deg); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.35); }
 .shop-pack .price { padding: 3px 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
-.sp-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%) -200% 0 / 250% 100% no-repeat; animation: sp-sweep 4s ease-in-out infinite; }
-.shop-premium .sp-shine { animation-delay: 1.3s; }
-.shop-team .sp-shine { animation-delay: 2.6s; }
+.sp-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%) -200% 0 / 250% 100% no-repeat; display: none; }
 .shop-pack:disabled .sp-shine { display: none; }
-@keyframes sp-sweep { 0%, 60% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 .shop .shop-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
 .shop .shop-card .flip { width: 150px; zoom: 0.68; }
 @media (min-width: 400px) { .shop .shop-card .flip { zoom: 0.76; } }
@@ -2018,7 +2015,7 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 }
 .fr-emblem.pulse { animation: fr-pulse 1.4s ease-in-out infinite; }
 @keyframes fr-clash { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-12deg) scale(1.08); } 90% { transform: rotate(10deg) scale(1.08); } }
-@keyframes fr-pulse { 50% { box-shadow: 0 0 0 14px rgba(124, 92, 255, 0.05), 0 8px 20px rgba(0, 0, 0, 0.4); } }
+@keyframes fr-pulse { 50% { transform: scale(1.05); } }
 .fr-rules { justify-content: center; margin: 0; }
 .fr-hero .odds-chips li { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.15); }
 .fr-hero .code-row { display: flex; gap: 8px; width: 100%; }
