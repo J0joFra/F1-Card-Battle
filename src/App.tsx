@@ -130,6 +130,7 @@ const SettingsSheet = lazy(() =>
   }))
 );
 import { Onboarding, onboardingDone } from "./components/Onboarding";
+import { AppTour, TOUR_STEPS } from "./components/AppTour";
 import { ConfirmHost, askConfirm } from "./components/ConfirmDialog";
 import { clearChallengeCode, takeChallengeCode, takeInviteCode } from "./lib/links";
 import { listen, pvpTopic, userTopic, type Live } from "./lib/live";
@@ -246,6 +247,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [intro, setIntro] = useState(() => !onboardingDone());
+  // giro guidato dell'app dopo il tutorial (passo corrente, null = chiuso)
+  const [tourStep, setTourStep] = useState<number | null>(null);
   // profilo: creazione (anche da "Crea il tuo profilo") o modifica, e codice di recupero da mostrare
   const [profileEditor, setProfileEditor] = useState<{ mode: "create" | "edit" | "complete"; auto?: boolean } | null>(null);
   // il gioco è pronto: la busta dell'animazione di apertura (in index.html) si può togliere
@@ -256,10 +259,10 @@ export default function App() {
   // nessun profilo: alla prima apertura (dopo il tutorial) si apre la creazione del profilo;
   // account ripreso con il codice: si completa con nickname e avatar
   useEffect(() => {
-    if (intro || profileEditor) return;
+    if (intro || tourStep !== null || profileEditor) return;
     if (account.incomplete) setProfileEditor({ mode: "complete", auto: true });
     else if (account.needsProfile) setProfileEditor({ mode: "create", auto: true });
-  }, [account.needsProfile, account.incomplete, intro, profileEditor]);
+  }, [account.needsProfile, account.incomplete, intro, tourStep, profileEditor]);
 
   // rientro automatico con Play Giochi: si chiude la creazione del profilo aperta da sola e si saluta
   useEffect(() => {
@@ -286,7 +289,8 @@ export default function App() {
   const backRef = useRef<() => void>(() => {});
   backRef.current = () => {
     if (intro) return;
-    if (settings) setSettings(false);
+    if (tourStep !== null) setTourStep(null);
+    else if (settings) setSettings(false);
     else if (screen === "match") {
       void askConfirm(
         t(opponent ? "pv_quitConfirm" : "m_quitConfirm", {
@@ -1147,6 +1151,9 @@ export default function App() {
     }
     setScreen(s);
   };
+  useEffect(() => {
+    if (tourStep !== null) go(TOUR_STEPS[tourStep].screen);
+  }, [tourStep]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // serie al meglio di 3: punteggio, pallini delle partite e "aggiungi agli amici" a fine serie
   const seriesWins = {
@@ -1496,7 +1503,17 @@ export default function App() {
           />
         </Suspense>
       )}
-      {intro && <Onboarding onClose={() => setIntro(false)} />}
+      {intro && (
+        <Onboarding
+          onClose={(tour) => {
+            setIntro(false);
+            if (tour) setTourStep(0);
+          }}
+        />
+      )}
+      {tourStep !== null && (
+        <AppTour step={tourStep} onNext={() => setTourStep(tourStep + 1)} onClose={() => setTourStep(null)} />
+      )}
       {queue && screen !== "match" && (
         <RankedQueue queue={queue} progress={progress} onCancel={cancelQueue} />
       )}
