@@ -23,6 +23,7 @@ interface Props {
   mode?: MatchMode;
   onPlay?: (deck: Card[]) => void;
   onBack?: () => void;
+  onShopJolly?: () => void; // apre il Negozio sui jolly di gara
   title?: string;
   banner?: string;
 }
@@ -69,7 +70,7 @@ function savedView(): View {
   }
 }
 
-export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC, onPlay, onBack, title, banner }: Props) {
+export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC, onPlay, onBack, onShopJolly, title, banner }: Props) {
   const { t } = useI18n();
   const themed = !!onPlay;
   // le card che si possono usare: tutte quelle possedute, o solo quelle adatte alla modalità
@@ -301,15 +302,16 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
             );
           })}
           {/* ottavo posto: i jolly di gara che hai (vuoto se non ne hai) */}
-          <div className={`deck-jolly ${jollies.length ? '' : 'none'}`} title={t('rj_title')}>
+          <button type="button" className={`deck-jolly ${jollies.length ? '' : 'none'}`} title={t('rj_title')} onClick={onShopJolly} disabled={!onShopJolly}>
             {jollies.map(([k, n]) => (
               <span key={k} className={`dj-item rj-${k}`}>
                 <b>{k === 'drs' ? 'DRS' : 'SC'}</b>
                 <small>×{n}</small>
               </span>
             ))}
+            {!jollies.length && onShopJolly && <Plus size={20} className="dj-plus" />}
             <small className="dj-label">{t('deck_jolly')}</small>
-          </div>
+          </button>
         </div>
         {/* come l'elisir medio di Clash Royale: la forza del mazzo in un numero */}
         <div className="deck-power">

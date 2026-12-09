@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { coin } from '../lib/season';
 import type { Card } from '../types';
 import { CARD_BY_ID } from '../game/cards';
@@ -32,6 +32,8 @@ interface Props {
   onBuyJolly: (kind: JollyKind) => void; // jolly di gara (DRS, Safety Car)
   onClaimLogin: () => void; // premio giornaliero
   ads?: { busy: boolean; onWatch: () => void }; // video con premio (solo app Android con profilo)
+  focusJolly?: boolean; // si arriva dal mazzo: si scorre fino ai jolly di gara
+  onFocused?: () => void;
 }
 
 type BuyNowKind = Exclude<PackKind, 'classic'>;
@@ -44,8 +46,17 @@ function untilMidnight() {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }
 
-export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onUseJolly, onBuyJolly, onClaimLogin, ads }: Props) {
+export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onUseJolly, onBuyJolly, onClaimLogin, ads, focusJolly, onFocused }: Props) {
   const { t } = useI18n();
+  const jollyRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!focusJolly) return;
+    const id = setTimeout(() => {
+      jollyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onFocused?.();
+    }, 120);
+    return () => clearTimeout(id);
+  }, [focusJolly]); // eslint-disable-line react-hooks/exhaustive-deps
   const [opened, setOpened] = useState<OpenedPack | null>(null);
   const [revealed, setRevealed] = useState<boolean[]>([]);
   const [tearing, setTearing] = useState<null | 'mine' | BuyNowKind>(null);
@@ -289,7 +300,7 @@ export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onU
         </div>
       )}
       {/* jolly di gara: sempre in vendita, al massimo BOOST_MAX per tipo */}
-      <h3 className="shop-title">
+      <h3 className="shop-title rj-anchor" ref={jollyRef}>
         <span>⚡ {t('rj_title')}</span>
       </h3>
       <p className="muted small rj-note">{t('rj_note', { n: BOOST_MAX })}</p>

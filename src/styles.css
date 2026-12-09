@@ -2381,3 +2381,10 @@ body::before {
   background: linear-gradient(135deg, #c86bff, #7c3aed); color: #fff; font-size: 18px; font-weight: 900; font-style: italic;
   box-shadow: 0 3px 10px rgba(124, 58, 237, 0.35); font-variant-numeric: tabular-nums;
 }
+button.deck-jolly { font: inherit; color: inherit; cursor: pointer; }
+button.deck-jolly:disabled { cursor: default; opacity: 1; }
+.dj-plus { color: var(--muted); }
+.rj-anchor { scroll-margin-top: calc(var(--safe-top) + 70px); }
+/* card dentro il mazzo: solo il nome, più grande (scuderia e anno si vedono nella lista sotto) */
+.deck-cards .card-team { display: none; }
+.deck-cards .card-sm .card-name { font-size: 19px; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

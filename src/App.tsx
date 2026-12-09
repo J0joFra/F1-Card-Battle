@@ -1137,6 +1137,8 @@ export default function App() {
   }
 
   // cambio schermata dai pulsanti di navigazione, con tocco sonoro e vibrazione leggera
+  // il Negozio si può aprire già sui jolly di gara (dall'ottavo posto del mazzo)
+  const [shopJolly, setShopJolly] = useState(false);
   const go = (s: Screen) => {
     if (s !== "builder") setBuilderSlot(null);
     if (s !== screen) {
@@ -1295,7 +1297,15 @@ export default function App() {
             />
           )}
           {screen === "builder" && (
-            <DeckBuilderScreen progress={progress} onSave={saveDecks} startSlot={builderSlot ?? undefined} />
+            <DeckBuilderScreen
+              progress={progress}
+              onSave={saveDecks}
+              startSlot={builderSlot ?? undefined}
+              onShopJolly={() => {
+                setShopJolly(true);
+                go("packs");
+              }}
+            />
           )}
           {screen === "pick" && pick && (
             <DeckBuilderScreen
@@ -1409,6 +1419,8 @@ export default function App() {
               onBuyPack={buyOnePack}
               onBuyCard={buyStoreCard}
               onBuyJolly={buyRaceJolly}
+              focusJolly={shopJolly}
+              onFocused={() => setShopJolly(false)}
               onClaimLogin={claimLoginReward}
               ads={account.online && adsAvailable() ? { busy: adBusy, onWatch: () => void watchAd() } : undefined}
             />
