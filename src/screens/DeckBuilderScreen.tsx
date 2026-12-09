@@ -7,10 +7,10 @@ import { HelpButton } from '../components/TutorialSection';
 import { CardView } from '../components/CardView';
 import { FlipCard } from '../components/FlipCard';
 import { useProgressive } from '../hooks/useProgressive';
-import { DECK_SLOTS, FREE_CAPS, RANKED_SLOTS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, rankedActiveSlot, savedDeck, savedRankedDeck, type Progress } from '../game/collection';
+import { boostsOf, DECK_SLOTS, FREE_CAPS, RANKED_SLOTS, activeSlot, autoFillDeck, deckCapsOf, ownedCards, rankedActiveSlot, savedDeck, savedRankedDeck, type Progress } from '../game/collection';
 import { LEAGUE_MAX_TOP, leagueOf } from '../game/ranked';
 import { leagueName } from '../components/Ranked';
-import { DECK_SIZE, percentile } from '../game/engine';
+import { DECK_SIZE, JOLLY_KINDS, percentile } from '../game/engine';
 import { CLASSIC, addBlock, deckProblems, decksProblems, fillDeck, fitsMode, rarityCaps, MIN_DIFFERENT, type MatchMode, type SlotBlock } from '../game/deckRules';
 import type { TKey } from '../lib/i18n';
 
@@ -212,6 +212,8 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
     return def.lowerWins ? Math.min(...vals) : Math.max(...vals);
   };
 
+  const jollies = JOLLY_KINDS.map((k) => [k, boostsOf(progress, k)] as const).filter(([, n]) => n > 0);
+
   return (
     <div className="screen builder">
       <header className="screen-head">
@@ -261,11 +263,6 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
           <b className={deck.length === DECK_SIZE ? 'ok' : ''}>
             {deck.length}/{DECK_SIZE}
           </b>
-          {avgOvr(deck) !== null && (
-            <span className="deck-ovr" title={t('deck_strength')}>
-              <Gauge size={14} /> {t('deck_strength')} <b>{avgOvr(deck)}</b>
-            </span>
-          )}
           {mode.kind !== 'rarity' && (
             <div className="deck-limits">
               <small className="limits-label">{t('deck_limitsLabel')}</small>
@@ -303,18 +300,23 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
               </div>
             );
           })}
-        </div>
-        <div className="deck-best-label">{t('deck_bestLabel')}</div>
-        <div className="deck-best">
-          {STATS.map((s) => {
-            const v = bestInDeck(s.key);
-            return (
-              <span key={s.key} title={statLabel(s.key)}>
-                <small>{statShort(s.key)}</small>
-                <b>{v === null ? '–' : formatStat(s, v)}</b>
+          {/* ottavo posto: i jolly di gara che hai (vuoto se non ne hai) */}
+          <div className={`deck-jolly ${jollies.length ? '' : 'none'}`} title={t('rj_title')}>
+            {jollies.map(([k, n]) => (
+              <span key={k} className={`dj-item rj-${k}`}>
+                <b>{k === 'drs' ? 'DRS' : 'SC'}</b>
+                <small>×{n}</small>
               </span>
-            );
-          })}
+            ))}
+            <small className="dj-label">{t('deck_jolly')}</small>
+          </div>
+        </div>
+        {/* come l'elisir medio di Clash Royale: la forza del mazzo in un numero */}
+        <div className="deck-power">
+          <span>{t('deck_power')}</span>
+          <b className="dp-gem">
+            <Gauge size={15} /> {avgOvr(deck) ?? '–'}
+          </b>
         </div>
         {problems.length > 0 && deck.length > 0 && <p className="problems">{problems.join(' ')}</p>}
         <div className="actions start">
