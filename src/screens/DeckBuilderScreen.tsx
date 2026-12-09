@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Card, Rarity, StatKey } from '../types';
-import { ArrowLeft, Check, Dices, Gauge, LayoutGrid, List, Minus, Play, Plus, Search, Trash2, Trophy, X, Sparkles } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, Check, Dices, Gauge, LayoutGrid, List, Minus, Play, Plus, Search, Trash2, Trophy, X, Sparkles } from 'lucide-react';
 import { STATS, formatStat, rarityLabel, statLabel, statShort } from '../game/cards';
 import { useI18n } from '../lib/i18n';
 import { HelpButton } from '../components/TutorialSection';
@@ -154,6 +154,8 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
   }
   const [query, setQuery] = useState('');
   const [rarityF, setRarityF] = useState<Rarity | 'tutte'>('tutte');
+  // ordine della lista: rarità (poi overall), overall o una metrica (dal valore migliore)
+  const [sortBy, setSortBy] = useState<'rarity' | 'ovr' | StatKey>('rarity');
   const [view, setViewRaw] = useState<View>(savedView);
   const setView = (v: View) => {
     setViewRaw(v);
@@ -179,10 +181,16 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
         (rarityF === 'tutte' || c.rarity === rarityF),
     );
     const byName = (a: Card, b: Card) => a.driver.lastName.localeCompare(b.driver.lastName) || a.firstYear - b.firstYear;
+    if (sortBy === 'ovr') return cards.sort((a, b) => b.ovr - a.ovr || byName(a, b));
+    if (sortBy !== 'rarity') {
+      const def = STATS.find((st) => st.key === sortBy)!;
+      const dir = def.lowerWins ? 1 : -1;
+      return cards.sort((a, b) => dir * (a.stats[sortBy] - b.stats[sortBy]) || b.ovr - a.ovr || byName(a, b));
+    }
     // dalla card più rara, poi per valutazione
     return cards.sort((a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || b.ovr - a.ovr || byName(a, b));
-  }, [usable, query, rarityF]);
-  const listKey = `${view}|${query}|${rarityF}`;
+  }, [usable, query, rarityF, sortBy]);
+  const listKey = `${view}|${query}|${rarityF}|${sortBy}`;
   const { limit: loaded, sentinel } = useProgressive(rows.length, 48, listKey);
   // all'inizio si vedono solo le prime card dell'ordinamento scelto: con tante card non si scorre all'infinito
   const [showAll, setShowAll] = useState(false);
@@ -366,6 +374,18 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
           </div>
         </div>
         <div className="chips pick-filters">
+          <label className="col-sort pick-sort">
+            <ArrowDownUp size={14} />
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label={t('col_sort')}>
+              <option value="rarity">{t('col_sortRarity')}</option>
+              <option value="ovr">{t('col_sortOvr')}</option>
+              {STATS.map((st) => (
+                <option key={st.key} value={st.key}>
+                  {statLabel(st.key)}
+                </option>
+              ))}
+            </select>
+          </label>
           {rarityCounts.map(([r, n]) => (
             <button key={r} className={`chip ${rarityF === r ? 'on' : ''}`} onClick={() => setRarityF(rarityF === r ? 'tutte' : r)}>
               <span className={`dot rarity-${r}`} /> {rarityLabel(r)} <small>{n}</small>
@@ -420,7 +440,7 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
                       return (
                         <span
                           key={st.key}
-                          className="sr-stat"
+                          className={`sr-stat ${sortBy === st.key ? 'sorted' : ''}`}
                           style={decileStyle(decileOf(st.key, v))}
                           title={statLabel(st.key)}
                         >

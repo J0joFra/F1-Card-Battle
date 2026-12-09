@@ -1642,9 +1642,9 @@ button.ranked-head { background: none; border: 0; padding: 0; color: inherit; te
 .stat-row.in-deck { border-color: var(--win); box-shadow: 0 0 0 1px var(--win) inset; background: color-mix(in srgb, var(--win) 8%, var(--surface)); }
 .stat-row.blocked { cursor: default; opacity: 0.55; }
 .sr-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.sr-head .nm { display: grid; flex: 1; min-width: 0; line-height: 1.15; }
+.sr-head .nm { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; line-height: 1.15; }
 .sr-head .nm b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sr-head .nm small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-head .nm small { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-ovr { flex: none; min-width: 34px; text-align: center; font-weight: 900; font-size: 15px; padding: 3px 6px; border-radius: 8px; background: var(--surface-2); }
 .sr-ovr.on { background: var(--accent); color: #fff; }
 .sr-stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
@@ -2393,3 +2393,8 @@ button.deck-jolly:disabled { cursor: default; opacity: 1; }
   font-size: 14.5px; line-height: 15px; white-space: normal; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
+
+.pick-sort { flex: none; height: 34px; }
+.pick-sort select { max-width: 150px; }
+/* lista del mazzo: metrica scelta per l'ordine evidenziata */
+.sr-stat.sorted { outline: 2px solid var(--text); outline-offset: -2px; }
