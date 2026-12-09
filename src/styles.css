@@ -2387,4 +2387,9 @@ button.deck-jolly:disabled { cursor: default; opacity: 1; }
 .rj-anchor { scroll-margin-top: calc(var(--safe-top) + 70px); }
 /* card dentro il mazzo: solo il nome, più grande (scuderia e anno si vedono nella lista sotto) */
 .deck-cards .card-team { display: none; }
-.deck-cards .card-sm .card-name { font-size: 19px; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* stessa altezza di prima (nome + scuderia = 30px): nome corto su una riga grande, lungo su due righe */
+.deck-cards .card-sm .card-name { height: 30px; font-size: 20px; line-height: 30px; }
+.deck-cards .mini.long .card-sm .card-name {
+  font-size: 14.5px; line-height: 15px; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}

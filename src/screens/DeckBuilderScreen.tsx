@@ -289,7 +289,7 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
           {Array.from({ length: DECK_SIZE }, (_, i) => {
             const c = deck[i];
             return c ? (
-              <div key={c.id} className="mini">
+              <div key={c.id} className={`mini ${c.driver.name.length > 11 ? 'long' : ''}`}>
                 <CardView card={c} size="sm" onClick={() => toggle(c)} />
                 <button className="remove" onClick={() => toggle(c)} aria-label={t('deck_remove', { name: c.driver.name })}>
                   <X size={14} />
