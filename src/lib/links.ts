@@ -7,8 +7,10 @@ import { Capacitor } from '@capacitor/core';
 const WEB_URL = 'https://j0jofra.github.io/F1-Card-Battle/';
 
 // pagine pubbliche (servono anche per Google Play): informativa sulla privacy ed eliminazione dell'account
-export const PRIVACY_URL = `${WEB_URL}privacy.html`;
-export const DELETE_ACCOUNT_URL = `${WEB_URL}elimina-account.html`;
+// (sul dominio dello sviluppatore, lo stesso dell'email di contatto; c'è una copia anche su GitHub Pages)
+const LEGAL_URL = 'https://formula-rossa.it/driver-clash/';
+export const PRIVACY_URL = `${LEGAL_URL}privacy.html`;
+export const DELETE_ACCOUNT_URL = `${LEGAL_URL}elimina-account.html`;
 const PARAM = 'sfida';
 
 const baseUrl = () =>
