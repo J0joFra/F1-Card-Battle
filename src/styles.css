@@ -2398,3 +2398,35 @@ button.deck-jolly:disabled { cursor: default; opacity: 1; }
 .pick-sort select { max-width: 150px; }
 /* lista del mazzo: metrica scelta per l'ordine evidenziata */
 .sr-stat.sorted { outline: 2px solid var(--text); outline-offset: -2px; }
+
+/* Giro guidato dell'app: la linguetta della pagina illuminata, il resto in ombra, il fumetto sopra la barra */
+.tour { position: fixed; inset: 0; z-index: 140; }
+.tour-shade { position: absolute; inset: 0; }
+.tour-shade.full { background: rgba(0, 0, 0, 0.55); }
+.tour-hole {
+  position: fixed; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(0, 0, 0, 0.55);
+}
+.tour-bubble {
+  position: fixed; left: 16px; right: 16px; max-width: 440px; margin: 0 auto;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 18px);
+  display: grid; gap: 8px; padding: 14px 14px 10px; border-radius: 18px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  animation: screen-in 0.2s ease-out;
+}
+.tour-bubble.center { top: 50%; bottom: auto; transform: translateY(-50%); animation: none; }
+.tour-bubble p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; color: var(--accent); }
+.tour-head small { color: var(--muted); font-weight: 800; }
+.tour-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* tutorial: il jolly da attivare pulsa */
+.tu-jolly { justify-content: center; }
+.tu-jolly .rj-chip { padding: 8px 18px; font-size: 15px; }
+.rj-chip.tu-glow { animation: tu-jolly 1.2s ease-in-out infinite; }
+@keyframes tu-jolly { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .rj-chip.tu-glow { animation: none; } }
+.tu-jolly .rj-chip { color: #fff; border: 0; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
+.tu-jolly .rj-chip.rj-drs { background: #1fbf63; }
+.tu-jolly .rj-chip.rj-sc { background: #ffcc33; color: #1b1b1b; }
+.tu-jolly .rj-chip:disabled { opacity: 0.3; box-shadow: none; }
+.tu-jolly .rj-chip.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
