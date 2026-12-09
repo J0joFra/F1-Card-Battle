@@ -387,8 +387,14 @@ export function DeckBuilderScreen({ progress, onSave, startSlot, mode = CLASSIC,
             </select>
           </label>
           {rarityCounts.map(([r, n]) => (
-            <button key={r} className={`chip ${rarityF === r ? 'on' : ''}`} onClick={() => setRarityF(rarityF === r ? 'tutte' : r)}>
-              <span className={`dot rarity-${r}`} /> {rarityLabel(r)} <small>{n}</small>
+            <button
+              key={r}
+              className={`chip ${rarityF === r ? 'on' : ''}`}
+              onClick={() => setRarityF(rarityF === r ? 'tutte' : r)}
+              title={rarityLabel(r)}
+              aria-label={`${rarityLabel(r)} ${n}`}
+            >
+              <span className={`dot rarity-${r}`} /> <small>{n}</small>
             </button>
           ))}
         </div>

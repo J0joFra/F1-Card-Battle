@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { coin, seasonNow } from '../lib/season';
 import type { Card, StatKey } from '../types';
 import { Flag, RotateCcw, Share2 } from 'lucide-react';
@@ -341,7 +342,8 @@ export function MatchScreen({
     if (outcome === 'player') {
       sfx('victory');
       haptic('heavy');
-      if (!reducedMotion())
+      // niente coriandoli nell'app Android: la tela a tutto schermo faceva sparire per un istante la pagina
+      if (!reducedMotion() && !Capacitor.isNativePlatform())
         void import('canvas-confetti').then(({ default: confetti }) => {
           const colors = SEASON_CONFETTI[seasonNow() ?? 'none'];
           confetti({ particleCount: 120, spread: 80, origin: { y: 0.35 }, colors, disableForReducedMotion: true });
