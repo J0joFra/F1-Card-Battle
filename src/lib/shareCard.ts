@@ -9,6 +9,12 @@ import type { Avatar } from '../game/profile';
  * nickname, campionato, coppe, targhetta dorata "#posizione" per la top 100 e il link per scaricare il gioco.
  */
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.driverclash.app';
+// pagina dell'app sull'App Store (https://apps.apple.com/app/id…): da incollare quando l'app è pubblicata.
+// Finché è vuota, da iPhone si condivide il link del gioco nel browser (niente link di Google Play su iOS).
+export const APP_STORE_URL = '';
+const WEB_GAME_URL = 'https://j0jofra.github.io/F1-Card-Battle/';
+export const isIos = () => Capacitor.getPlatform() === 'ios';
+export const storeUrl = () => (isIos() ? APP_STORE_URL || WEB_GAME_URL : PLAY_URL);
 
 export interface CardInfo {
   nickname: string;
@@ -285,12 +291,12 @@ export async function shareImage(blob: Blob, text: string): Promise<'shared' | '
       const { Filesystem, Directory } = await import('@capacitor/filesystem');
       const { Share } = await import('@capacitor/share');
       const file = await Filesystem.writeFile({ path: name, data: await toBase64(blob), directory: Directory.Cache });
-      await Share.share({ title: 'Driver Clash', text: `${text}\n${PLAY_URL}`, files: [file.uri] });
+      await Share.share({ title: 'Driver Clash', text: `${text}\n${storeUrl()}`, files: [file.uri] });
       return 'shared';
     }
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], text: `${text}\n${PLAY_URL}` });
+      await navigator.share({ files: [file], text: `${text}\n${storeUrl()}` });
       return 'shared';
     }
   } catch {

@@ -277,7 +277,7 @@ export function MatchScreen({
 
   // immagine della vittoria (stile Wordle) da condividere su WhatsApp, Instagram…
   async function shareResult() {
-    const { resultCard, shareImage, ROUND_EMOJI } = await import('../lib/shareCard');
+    const { resultCard, shareImage, ROUND_EMOJI, isIos } = await import('../lib/shareCard');
     const surname = (c: Card) => c.driver.name.split(' ').slice(1).join(' ') || c.driver.name;
     const a = view.score.player;
     const b = view.score.cpu;

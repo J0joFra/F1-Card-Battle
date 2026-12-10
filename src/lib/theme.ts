@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 
@@ -41,6 +42,11 @@ export function useTheme() {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e0f13' : '#f4f5f8');
+    // iPhone: scritte della barra di stato chiare sul tema scuro e scure sul tema chiaro
+    if (Capacitor.getPlatform() === 'ios')
+      void import('@capacitor/status-bar')
+        .then(({ StatusBar, Style }) => StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }))
+        .catch(() => {});
   }, [dark]);
 
   return { pref, setPref, dark };
