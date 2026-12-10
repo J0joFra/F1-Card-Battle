@@ -7,6 +7,9 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: '#0e0f13',
   },
+  ios: {
+    backgroundColor: '#0e0f13',
+  },
 };
 
 export default config;

@@ -315,7 +315,7 @@ export function ShareProfileButton({ profile, username, points, rank, icon }: { 
     if (busy) return;
     setBusy(true);
     try {
-      const { profileCard, shareImage } = await import('../lib/shareCard');
+      const { profileCard, shareImage, isIos } = await import('../lib/shareCard');
       const league = leagueProgress(points).league;
       const blob = await profileCard({
         nickname: profile.nickname,
@@ -325,7 +325,7 @@ export function ShareProfileButton({ profile, username, points, rank, icon }: { 
         leagueName: leagueName(league, t),
         points,
         rank,
-        texts: { top100: t('rk_top100'), cups: t('rk_cupsN', { n: points }), challenge: t('rk_cardChallenge'), free: t('rk_cardFree') },
+        texts: { top100: t('rk_top100'), cups: t('rk_cupsN', { n: points }), challenge: t('rk_cardChallenge'), free: t(isIos() ? 'rk_cardFreeIos' : 'rk_cardFree') },
       });
       await shareImage(blob, rank ? t('rk_shareRank', { n: rank }) : t('rk_shareLeague', { league: leagueName(league, t), n: points }));
     } finally {

@@ -1,8 +1,12 @@
-# Build dell'app Android su Codemagic (https://codemagic.io). Macchine Mac M2: le uniche del piano gratuito.
+# Build delle app Android e iOS su Codemagic (https://codemagic.io). Macchine Mac M2: le uniche del piano gratuito.
 # - android-test: APK di prova (firma di debug), da installare a mano sul telefono.
 # - android-play: pacchetto AAB firmato con la chiave di caricamento, da caricare su Google Play Console.
 #   Prima di usarlo: in Codemagic → Teams → Code signing identities → Android keystores carica (o fai generare)
 #   la chiave con il nome di riferimento "f1_upload_key". Non perdere mai questa chiave: serve per ogni aggiornamento.
+# - ios-testflight: app iOS firmata e caricata su TestFlight (App Store Connect), da provare sull'iPhone con l'app TestFlight.
+#   Prima di usarlo: in Codemagic → Teams → Integrations → Developer Portal collega una chiave API di App Store Connect
+#   con il nome "driver_clash_asc"; poi in Code signing identities → iOS certificates genera un certificato
+#   "Apple Distribution" (Codemagic lo crea da solo con la chiave). Il profilo di provisioning lo prende la build.
 workflows:
   android-test:
     name: Android – APK di prova
@@ -61,3 +65,42 @@ workflows:
           ./gradlew bundleRelease --no-daemon -PversionCode=$((BUILD_NUMBER + 1)) -PversionName=1.0.$BUILD_NUMBER
     artifacts:
       - android/app/build/outputs/bundle/release/*.aab
+
+  ios-testflight:
+    name: iOS – TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: driver_clash_asc
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.driverclash.app
+    scripts:
+      - name: Dipendenze
+        script: npm ci
+      - name: Test
+        script: npm test
+      - name: Build del sito
+        script: npm run build
+      - name: Progetto iOS
+        script: npx cap sync ios
+      - name: Componenti iOS (CocoaPods)
+        script: cd ios/App && pod install
+      - name: Firma
+        script: xcode-project use-profiles
+      - name: App firmata (IPA)
+        # il numero di build è quello di Codemagic: cresce da solo, come per Android
+        script: |
+          xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$((BUILD_NUMBER + 1)) MARKETING_VERSION=1.0.$BUILD_NUMBER"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

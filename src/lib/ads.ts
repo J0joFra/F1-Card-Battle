@@ -4,14 +4,31 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { holdMusic } from './feedback';
 
 /*
- * Video con premio (AdMob), solo nell'app Android.
- *  - ID dell'unità pubblicitaria "Con premio" qui sotto (REWARDED_AD_UNIT);
- *  - ID dell'app in android/app/src/main/res/values/strings.xml (admob_app_id).
+ * Video con premio (AdMob), solo nelle app Android e iOS.
+ *  - ID delle unità pubblicitarie "Con premio" qui sotto, una per sistema (un'unità vuota = niente video su quel sistema);
+ *  - ID dell'app Android in android/app/src/main/res/values/strings.xml (admob_app_id),
+ *    ID dell'app iOS in ios/App/App/Info.plist (GADApplicationIdentifier).
  * Il premio lo dà il server dopo la conferma di Google (supabase/functions/admob-ssv).
  */
-export const REWARDED_AD_UNIT: string = 'ca-app-pub-8762257220044998/5483904034'; // "Video crediti negozio"
+const REWARDED_AD_UNITS: Record<string, string> = {
+  android: 'ca-app-pub-8762257220044998/5483904034', // "Video crediti negozio"
+  ios: '', // da creare nella console AdMob (app iOS → unità "Con premio") e incollare qui
+};
 
-export const adsAvailable = () => Capacitor.getPlatform() === 'android' && REWARDED_AD_UNIT !== '';
+const adUnit = () => REWARDED_AD_UNITS[Capacitor.getPlatform()] ?? '';
+
+export const adsAvailable = () => adUnit() !== '';
+
+// iOS: dopo il consenso europeo, la richiesta di Apple per gli annunci personalizzati (App Tracking Transparency)
+async function askTracking() {
+  if (Capacitor.getPlatform() !== 'ios') return;
+  try {
+    const { status } = await AdMob.trackingAuthorizationStatus();
+    if (status === 'notDetermined') await AdMob.requestTrackingAuthorization();
+  } catch {
+    /* senza risposta: annunci non personalizzati */
+  }
+}
 
 let ready: Promise<boolean> | null = null;
 
@@ -25,6 +42,7 @@ export function initAds(): Promise<boolean> {
     } catch {
       /* senza risposta sul consenso si va avanti: Google mostrerà solo annunci non personalizzati */
     }
+    await askTracking();
     try {
       await AdMob.initialize({});
       return true;
@@ -59,7 +77,7 @@ function newNonce() {
 export async function watchRewardedAd(): Promise<string | null> {
   if (!(await initAds())) throw new Error('ads_off');
   const nonce = newNonce();
-  await AdMob.prepareRewardVideoAd({ adId: REWARDED_AD_UNIT, ssv: { customData: nonce } });
+  await AdMob.prepareRewardVideoAd({ adId: adUnit(), ssv: { customData: nonce } });
   const handles: PluginListenerHandle[] = [];
   let rewarded = false;
   try {
