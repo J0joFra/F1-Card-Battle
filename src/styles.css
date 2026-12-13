@@ -1050,6 +1050,14 @@ p { line-height: 1.45; }
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .reward-pill.gold { background: color-mix(in srgb, #e8b931 22%, transparent); border-color: #e8b931; }
+/* video a fine gara: monete ×2 / ×3 */
+button.reward-ad {
+  font: inherit; font-weight: 900; font-size: 14px; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-color: #a78bfa;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+button.reward-ad:disabled { opacity: 0.6; }
+.reward-ad .ra-play { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); font-size: 9px; }
 .over-pack { display: grid; gap: 4px; width: min(320px, 100%); text-align: center; }
 b.over-pack { color: #e8b931; }
 .over-actions { display: grid; gap: 10px; width: 100%; }

@@ -27,5 +27,35 @@ export function claimAd(p: Progress, date: string): Progress | null {
   return { ...p, credits: p.credits + AD_CREDITS, ads: { day: date, n: used + 1 } };
 }
 
+/*
+ * Video a fine gara: moltiplica le monete della gara appena finita (×2 in allenamento e nelle sfide, ×3 in Ranked).
+ * Il server ricorda solo l'ultima gara (Progress.matchBonus): un video per gara, poi il premio sparisce.
+ */
+export const MATCH_BONUS_MULT = { training: 2, ranked: 3 } as const;
+
+export interface MatchBonus {
+  credits: number; // monete della gara (prima vittoria del giorno compresa)
+  mult: number; // moltiplicatore se guardi il video
+}
+
+// da salvare a fine gara (undefined se la gara non ha dato monete)
+export const matchBonusFor = (credits: number, ranked: boolean): MatchBonus | undefined =>
+  credits > 0 ? { credits, mult: ranked ? MATCH_BONUS_MULT.ranked : MATCH_BONUS_MULT.training } : undefined;
+
+// monete in più del video a fine gara (0 se non c'è niente da moltiplicare)
+export function matchBonusExtra(p: Progress): number {
+  const b = p.matchBonus;
+  if (!b) return 0;
+  const credits = Math.max(0, Math.floor(Number(b.credits)) || 0);
+  const mult = Math.min(MATCH_BONUS_MULT.ranked, Math.max(1, Math.floor(Number(b.mult)) || 1));
+  return credits * (mult - 1);
+}
+
+export function claimMatchBonus(p: Progress): { progress: Progress; extra: number } | null {
+  const extra = matchBonusExtra(p);
+  if (!extra) return null;
+  return { progress: { ...p, credits: p.credits + extra, matchBonus: undefined }, extra };
+}
+
 // codice casuale che accompagna il video fino al server (lo rimanda Google nella conferma)
 export const AD_NONCE = /^[A-Za-z0-9_-]{16,64}$/;

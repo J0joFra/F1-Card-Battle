@@ -38,6 +38,7 @@ export type GameRequest =
   | { action: 'claim_mission'; index: number; date: string }
   | { action: 'login_reward'; date: string } // premio giornaliero del negozio
   | { action: 'ad_reward'; nonce: string; date: string } // video con premio (verificato da Google, vedi admob-ssv)
+  | { action: 'ad_match_bonus'; nonce: string; date: string } // video a fine gara: monete dell'ultima gara ×2 / ×3
   | { action: 'match_start'; deck: string[]; daily: boolean; date: string; slot?: number; mode?: MatchMode; loan?: boolean; hand?: boolean; level?: CpuLevel }
   | { action: 'match_play'; match: string; stat?: StatKey; card?: number; jolly?: JollyKind } // card/jolly: modalità Strategica
   | { action: 'match_pass'; match: string } // tempo scaduto: sceglie la CPU

@@ -41,7 +41,7 @@ import {
 export * from './types';
 import { handleTrade } from './trade';
 import { claimLogin } from '../game/loginReward';
-import { AD_NONCE, adStatus, claimAd } from '../game/adReward';
+import { AD_NONCE, adStatus, claimAd, claimMatchBonus, matchBonusExtra, matchBonusFor } from '../game/adReward';
 export { GameError, type Ctx } from './common';
 export { PVP_TURN_MS, PVP_REVEAL_MS, NEXT_GAME_MS, PVP_CODE_TTL_MS, ONLINE_MS, normalizeCode, seriesState } from './pvp';
 
@@ -65,7 +65,7 @@ export function plausibleDevice(guest: Partial<Progress> | undefined): Progress 
       p.jolly >= 0 && p.jolly <= 5 &&
       Object.values(p.boosts ?? {}).every((n) => n >= 0 && n <= 3) &&
       p.wins >= 0 && p.wins <= 500;
-    return ok ? { ...p, missions: undefined, stats: undefined, ranked: undefined, referrals: undefined, ads: undefined } : null;
+    return ok ? { ...p, missions: undefined, stats: undefined, ranked: undefined, referrals: undefined, ads: undefined, matchBonus: undefined } : null;
   } catch {
     return null;
   }
@@ -451,6 +451,22 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
       });
     }
 
+    // video a fine gara: moltiplica le monete dell'ultima gara (una volta sola), dopo la conferma di Google
+    case 'ad_match_bonus': {
+      checkDate(req.date, ctx.today);
+      if (typeof req.nonce !== 'string' || !AD_NONCE.test(req.nonce)) throw new GameError('bad_ad');
+      if (!matchBonusExtra(await myProgress(store))) throw new GameError('no_match_bonus');
+      if (!(await store.claimAdView(req.nonce))) throw new GameError('ad_not_verified', 409);
+      let extra = 0;
+      const res = await withProfile(store, ctx, (p) => {
+        const got = claimMatchBonus(p);
+        if (!got) throw new GameError('no_match_bonus');
+        extra = got.extra;
+        return { progress: got.progress };
+      });
+      return { ...res, credits: extra };
+    }
+
     case 'claim_mission':
       checkDate(req.date, ctx.today);
       return withProfile(store, ctx, (p) => {
@@ -544,7 +560,7 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
       const res = await withProfile(store, ctx, (p) => {
         const end = applyMatchEnd(p, next, rec.date, { daily: rec.daily });
         rewards = end.rewards;
-        return { progress: end.progress };
+        return { progress: { ...end.progress, matchBonus: matchBonusFor(end.rewards.credits, false) } };
       });
       return { ...res, view: toView(next), rewards };
     }
