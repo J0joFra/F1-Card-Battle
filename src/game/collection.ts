@@ -1,6 +1,6 @@
 import type { TradeState } from './trade';
 import type { LoginState } from './loginReward';
-import type { AdState } from './adReward';
+import type { AdState, MatchBonus } from './adReward';
 import type { Card, Rarity } from '../types';
 import { ALL_CARDS, CARD_BY_ID, careerCardOf, cardsOfRarity, teamCardsOfDriver, isCollectOnly } from './cards';
 import { DECK_SIZE, JOLLY_KINDS, shuffle, type JollyKind, type Rng } from './engine';
@@ -83,6 +83,7 @@ export interface Progress {
   trade?: TradeState; // scambi tra amici: carte cedute e scambi di oggi
   login?: LoginState; // premio giornaliero: ultimo giorno ritirato e giorno della serie
   ads?: AdState; // video con premio guardati oggi
+  matchBonus?: MatchBonus; // monete dell'ultima gara, moltiplicabili con un video (vedi adReward.ts)
   updatedAt: number; // ultima modifica (ms), per capire quale copia è più recente tra dispositivo e cloud
 }
 

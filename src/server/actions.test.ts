@@ -1339,6 +1339,9 @@ describe('server: gara classificata', () => {
     expect(ra.rewards!.ranked!.points).toBe(after(100, oa));
     expect(rb.rewards!.ranked!.points).toBe(after(150, rb.pvp!.seriesOutcome!));
     expect(t.db.profiles.get('anna')!.progress.ranked!.points).toBe(ra.rewards!.ranked!.points);
+    // video a fine gara: in Ranked le monete si triplicano
+    for (const [u, r] of [['anna', ra], ['bruno', rb]] as const)
+      expect(t.db.profiles.get(u)!.progress.matchBonus).toEqual(r.rewards!.credits > 0 ? { credits: r.rewards!.credits, mult: 3 } : undefined);
     // nuova gara, Anna abbandona subito
     await join(t.anna, t.c);
     const b2 = await join(t.bruno, t.c);
@@ -1557,6 +1560,40 @@ describe('server: video con premio', () => {
     // il giorno dopo si ricomincia
     await handle({ action: 'ad_reward', nonce: nonce(5), date: '2026-10-06' }, db.store, { ...ctx, today: '2026-10-06' });
     expect(db.profile!.progress.ads).toEqual({ day: '2026-10-06', n: 1 });
+  });
+  it('video a fine gara: monete dell\'ultima gara ×2 in allenamento, una volta sola', async () => {
+    const p = starterProgress(seededRng('a'));
+    const db = memoryStore(p);
+    // senza una gara finita non c'è niente da moltiplicare
+    db.adViews.set(nonce(0), { at: Date.now(), by: null });
+    await expect(handle({ action: 'ad_match_bonus', nonce: nonce(0), date: today }, db.store, ctx)).rejects.toThrow('no_match_bonus');
+    const start = await handle({ action: 'match_start', deck: deckIds(p), daily: false, date: today }, db.store, ctx);
+    let view = start.view!;
+    let res;
+    while (!view.outcome) {
+      const stat = view.chooser === 'player' ? STATS.find((s) => !view.usedStats.includes(s.key))!.key : undefined;
+      res = await handle({ action: 'match_play', match: start.match!, stat }, db.store, ctx);
+      view = res.view!;
+    }
+    const won = res!.rewards!.credits;
+    expect(won).toBeGreaterThan(0);
+    expect(db.profile!.progress.matchBonus).toEqual({ credits: won, mult: 2 });
+    const before = db.profile!.progress.credits;
+    // video non confermato da Google: niente
+    await expect(handle({ action: 'ad_match_bonus', nonce: nonce(1), date: today }, db.store, ctx)).rejects.toThrow('ad_not_verified');
+    const got = await handle({ action: 'ad_match_bonus', nonce: nonce(0), date: today }, db.store, ctx);
+    expect(got.credits).toBe(won);
+    expect(db.profile!.progress.credits - before).toBe(won);
+    expect(db.profile!.progress.matchBonus).toBeUndefined();
+    // un secondo video sulla stessa gara non vale, e non tocca i video del negozio
+    db.adViews.set(nonce(2), { at: Date.now(), by: null });
+    await expect(handle({ action: 'ad_match_bonus', nonce: nonce(2), date: today }, db.store, ctx)).rejects.toThrow('no_match_bonus');
+    expect(db.profile!.progress.ads).toBeUndefined();
+  });
+  it('il premio del video a fine gara non arriva mai dal telefono', async () => {
+    const guest = { ...starterProgress(seededRng('g')), matchBonus: { credits: 500, mult: 3 } };
+    const res = await handle({ action: 'profile_create', ...NEW_PROFILE, guest }, memoryStore().store, ctx);
+    expect(res.progress!.matchBonus).toBeUndefined();
   });
   it('conferme vecchie (più di un\'ora) o codici strani non valgono', async () => {
     const db = memoryStore(starterProgress());

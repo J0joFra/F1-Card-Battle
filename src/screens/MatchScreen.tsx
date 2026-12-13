@@ -39,6 +39,8 @@ interface Props {
   endExtra?: ReactNode; // a fine partita (es. punteggio della serie al meglio di 3)
   endButton?: string; // testo del pulsante a fine partita (es. "Partita 2")
   rewards?: MatchRewards | null; // premi della partita appena finita
+  // video a fine gara che moltiplica le monete (solo nell'app, con gli annunci attivi)
+  adBonus?: { mult: number; busy: boolean; got: number | null; onWatch: () => void };
   boosts?: Partial<Record<JollyKind, number>>; // jolly di gara che hai (modalità Strategica)
   packProgress?: number; // vittorie verso il prossimo pacchetto (dopo questa partita)
   hint?: boolean; // prime partite: spiega barre e frecce delle metriche
@@ -70,6 +72,7 @@ export function MatchScreen({
   endExtra,
   endButton,
   rewards,
+  adBonus,
   boosts,
   packProgress,
   hint,
@@ -454,6 +457,21 @@ export function MatchScreen({
                 {rewards.credits - (rewards.firstWin ? FIRST_WIN_CREDITS : 0) > 0 && (
                   <span className="reward-pill">{coin()} +{rewards.credits - (rewards.firstWin ? FIRST_WIN_CREDITS : 0)}</span>
                 )}
+                {adBonus &&
+                  (adBonus.got === null ? (
+                    <button
+                      className="reward-pill reward-ad"
+                      disabled={adBonus.busy}
+                      onClick={adBonus.onWatch}
+                      aria-label={tr('m_adBonus', { n: adBonus.mult })}
+                    >
+                      <span className="ra-play">▶</span> {tr('m_adBonusShort', { n: adBonus.mult })}
+                    </button>
+                  ) : (
+                    <span className="reward-pill gold">
+                      ▶ ×{adBonus.mult} {coin()} +{adBonus.got}
+                    </span>
+                  ))}
                 {rewards.firstWin && (
                   <span className="reward-pill gold">
                     {tr('m_firstWin')} {coin()} +{FIRST_WIN_CREDITS}

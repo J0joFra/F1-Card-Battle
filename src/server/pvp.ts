@@ -22,6 +22,7 @@ import {
   type Side,
 } from '../game/engine';
 import { applyMatchEnd, flipMatch, loadMatch, storeMatch, toView } from '../game/match';
+import { matchBonusFor } from '../game/adReward';
 import { cardOrThrow, checkDate, GameError, myProgress, nowOf, validDeck, withProfile, type Ctx } from './common';
 import type { GameRequest, GameResponse, Outcome, PvpInfo, PvpRecord, QueueRow, Store } from './types';
 
@@ -192,7 +193,7 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
           }
         }
         rewards[side === 'player' ? 'host' : 'guest'] = got;
-        return { progress };
+        return { progress: { ...progress, matchBonus: matchBonusFor(got.credits, !!saved.ranked) } };
       },
       uid,
     );

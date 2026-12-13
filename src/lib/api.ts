@@ -65,6 +65,7 @@ const MESSAGES: Record<string, TKey> = {
   login_claimed: 'err_login_claimed',
   ads_limit: 'err_ads_limit',
   ad_not_verified: 'err_ad_not_verified',
+  no_match_bonus: 'err_no_match_bonus',
 };
 
 export const errorMessage = (e: unknown) =>

@@ -94,7 +94,7 @@ import type {
   QueueInfo,
 } from "./server/actions";
 import { claimLogin, loginStatus } from "./game/loginReward";
-import { AD_CREDITS } from "./game/adReward";
+import { AD_CREDITS, MATCH_BONUS_MULT } from "./game/adReward";
 import { adsAvailable, initAds, watchRewardedAd } from "./lib/ads";
 import { LeagueIntro, RankedOutcome, RankedQueue, SocialTabs, leagueName } from "./components/Ranked";
 import { QUEUE_POLL_MS, REFERRAL_PACKS, leagueOf } from "./game/ranked";
@@ -328,9 +328,12 @@ export default function App() {
   const rewardsRef = useRef<MatchRewards | null>(null);
   // premi dell'ultima partita, mostrati a fine partita
   const [rewards, setRewardsState] = useState<MatchRewards | null>(null);
+  // monete in più prese con il video a fine gara (null = video non ancora guardato)
+  const [bonusGot, setBonusGot] = useState<number | null>(null);
   const setRewards = (r: MatchRewards | null) => {
     rewardsRef.current = r;
     setRewardsState(r);
+    setBonusGot(null);
   };
   // ultima partita contro la CPU, per la rivincita
   const lastStart = useRef<{ deck: Card[]; slot: number; mode: MatchMode } | null>(null);
@@ -1035,9 +1038,17 @@ export default function App() {
     setToast(t("lr_got", { n: local.day }));
   }
 
-  // video con premio (negozio): il premio arriva dal server dopo la conferma di Google, che a volte tarda qualche secondo
+  // video con premio: il premio arriva dal server dopo la conferma di Google, che a volte tarda qualche secondo.
+  // Negozio (ad_reward, crediti fissi) e fine gara (ad_match_bonus, monete della gara ×2 o ×3).
   const [adBusy, setAdBusy] = useState(false);
-  async function watchAd() {
+  const watchAd = () =>
+    playAd("ad_reward", () => setToast(t("ad_got", { n: AD_CREDITS })));
+  const watchMatchAd = () =>
+    playAd("ad_match_bonus", (extra) => {
+      setBonusGot(extra);
+      setToast(t("ad_got", { n: extra }));
+    });
+  async function playAd(action: "ad_reward" | "ad_match_bonus", onOk: (credits: number) => void) {
     if (adBusy) return;
     setAdBusy(true);
     try {
@@ -1051,11 +1062,11 @@ export default function App() {
       if (!nonce) return; // chiuso prima della fine
       for (let i = 0; ; i++) {
         try {
-          const res = await account.track(callGame({ action: "ad_reward", nonce, date: today }));
+          const res = await account.track(callGame({ action, nonce, date: today }));
           if (res.progress) setProgressRaw(res.progress);
           sfx("rare");
           haptic("success");
-          setToast(t("ad_got", { n: AD_CREDITS }));
+          onOk(res.credits ?? 0);
           return;
         } catch (e) {
           if (e instanceof ApiError && e.code === "ad_not_verified" && i < 7) {
@@ -1370,6 +1381,16 @@ export default function App() {
                   : undefined
               }
               rewards={rewards}
+              adBonus={
+                rewards && rewards.credits > 0 && account.online && adsAvailable()
+                  ? {
+                      mult: ranked ? MATCH_BONUS_MULT.ranked : MATCH_BONUS_MULT.training,
+                      busy: adBusy,
+                      got: bonusGot,
+                      onWatch: () => void watchMatchAd(),
+                    }
+                  : undefined
+              }
               boosts={progress.boosts}
               packProgress={progress.winsTowardPack}
               hint={progress.wins + progress.losses + progress.draws < 5}
