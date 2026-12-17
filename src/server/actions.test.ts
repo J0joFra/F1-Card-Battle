@@ -9,7 +9,7 @@ import { hashRecoveryCode, usernameOf } from '../game/profile';
 import { FIRST_WIN_CREDITS, MATCH_CREDITS, PACK_PRICE } from '../game/collection';
 import { CLASSIC, fillDeck } from '../game/deckRules';
 import { PVP_REVEAL_MS, PVP_TURN_MS, handle, type AccountRow, type Ctx, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type TradeRecord, type SupportRequestRow } from './actions';
-import { LEAGUE_MAX_ORO, RANKED_FORFEIT, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
+import { BOT_AFTER_MS, LEAGUE_MAX_ORO, RANKED_BOT_POINTS, RANKED_FORFEIT, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
 
 const AVATAR = { skin: 2, hair: 3, hairColor: 1, eyes: 0, eyeColor: 1, brows: 0, mouth: 0, beard: 4, glasses: 0, suit: 0 };
 const NEW_PROFILE = { nickname: 'Joaquim', avatar: { ...AVATAR }, favorite: 'lewis-hamilton' };
@@ -286,7 +286,7 @@ function memoryDb() {
       return structuredClone(row);
     },
     async queueLeave() {
-      queue.delete(id);
+      return queue.delete(id);
     },
     async queueClaim(points, lo, hi, freshSince) {
       if (!queue.has(id)) return null;
@@ -1282,7 +1282,7 @@ describe('server: gara classificata', () => {
   it('nessuno in coda: si aspetta; arriva un giocatore con punti vicini e la gara parte per entrambi', async () => {
     const t = setup();
     const a = await join(t.anna, t.c);
-    expect(a.queue).toEqual({ waited: 0, searching: 0 });
+    expect(a.queue).toEqual({ waited: 0, searching: 0, botIn: BOT_AFTER_MS });
     t.tick(3000);
     expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).queue!.waited).toBe(3000);
     const b = await join(t.bruno, t.c);
@@ -1299,7 +1299,7 @@ describe('server: gara classificata', () => {
     const t = setup();
     await join(t.carla, t.c); // Karting KZ: altro campionato
     await join(t.dario, t.c); // OK-Junior come Anna, ma 380 punti sopra
-    expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 2 });
+    expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 2, botIn: BOT_AFTER_MS });
     t.tick(10_000);
     await handle({ action: 'ranked_poll' }, t.carla, t.c);
     await handle({ action: 'ranked_poll' }, t.dario, t.c);
@@ -1309,11 +1309,10 @@ describe('server: gara classificata', () => {
     await handle({ action: 'ranked_poll' }, t.dario, t.c);
     const got = await handle({ action: 'ranked_poll' }, t.anna, t.c);
     expect(got.pvp?.opponent).toBe('Dario');
-    // Carla resta in coda: nessuno del suo campionato, anche aspettando a lungo
-    for (let i = 0; i < 20; i++) {
-      t.tick(10_000);
-      expect((await handle({ action: 'ranked_poll' }, t.carla, t.c)).queue).toBeDefined();
-    }
+    // Carla: nessuno del suo campionato; passato il tempo d'attesa corre contro il bot, mai con un altro campionato
+    const carla = await handle({ action: 'ranked_poll' }, t.carla, t.c);
+    expect(carla.pvp).toMatchObject({ bot: true });
+    expect(leagueOf(carla.pvp!.opponentPoints!)).toBe(leagueOf(1400));
   });
 
   it('chi ha chiuso l\'app (non controlla da un po\') non viene preso; uscire dalla coda', async () => {
@@ -1374,6 +1373,67 @@ describe('server: gara classificata', () => {
       if (i === 3) expect(r.rewards!.ranked!.noPoints).toBe('same');
     }
     expect(deltas[3]).toBe(0);
+  });
+
+  // contro il bot gioca solo il giocatore: il bot ha già scelto la sua mossa a ogni round
+  async function playBot(s: Store, id: string, c: Ctx) {
+    for (;;) {
+      const v = (await handle({ action: 'pvp_state', match: id }, s, c)).view!;
+      if (v.outcome) return v;
+      expect(v.oppCommitted).toBe(true);
+      const stat = v.chooser === 'player' ? STATS.find((x) => !v.usedStats.includes(x.key))!.key : undefined;
+      await handle({ action: 'pvp_play', match: id, game: 0, card: 0, ...(stat ? { stat } : {}) }, s, c);
+    }
+  }
+
+  it('bot: prima sempre un giocatore vero; il bot solo dopo il tempo di attesa', async () => {
+    const t = setup();
+    await join(t.anna, t.c);
+    t.tick(BOT_AFTER_MS - 5000);
+    const a = await handle({ action: 'ranked_poll' }, t.anna, t.c);
+    expect(a.queue).toMatchObject({ botIn: 5000 });
+    // arriva Bruno prima dello scadere: gara tra loro due, niente bot
+    const b = await join(t.bruno, t.c);
+    expect(b.pvp).toMatchObject({ opponent: 'Anna' });
+    expect(b.pvp!.bot).toBeUndefined();
+    // Dario da solo: passato il tempo, il bot
+    await join(t.dario, t.c);
+    t.tick(BOT_AFTER_MS - 1);
+    expect((await handle({ action: 'ranked_poll' }, t.dario, t.c)).queue).toBeDefined();
+    t.tick(1);
+    const d = await handle({ action: 'ranked_poll' }, t.dario, t.c);
+    expect(d.pvp).toMatchObject({ status: 'playing', bot: true, bestOf: 1 });
+    expect(d.pvp!.opponent).toMatch(/Bot/);
+    expect(t.db.queue.has('dario')).toBe(false);
+    // rientrare non crea una seconda gara
+    expect((await join(t.dario, t.c)).pvp!.id).toBe(d.pvp!.id);
+  });
+
+  it('bot: coppe vinte dimezzate, perse uguali; niente amicizia né vittoria online', async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 3; i++) {
+      const t = setup();
+      t.c.rng = seededRng(`bot${i}`);
+      await join(t.anna, t.c);
+      t.tick(BOT_AFTER_MS);
+      const id = (await handle({ action: 'ranked_poll' }, t.anna, t.c)).pvp!.id;
+      await playBot(t.anna, id, t.c);
+      const r = await handle({ action: 'pvp_state', match: id }, t.anna, t.c);
+      const o = r.pvp!.seriesOutcome!;
+      seen.add(o);
+      expect(r.rewards!.ranked).toMatchObject({ bot: true, delta: Math.max(0, 100 + RANKED_BOT_POINTS[o]) - 100 });
+      expect(t.db.profiles.get('anna')!.progress.ranked!.points).toBe(Math.max(0, 100 + RANKED_BOT_POINTS[o]));
+      expect(t.db.profiles.get('anna')!.progress.stats?.pvpWins ?? 0).toBe(0);
+      await expect(handle({ action: 'friend_add', match: id }, t.anna, t.c)).rejects.toThrow('no_match');
+    }
+    expect(RANKED_BOT_POINTS.player).toBe(Math.floor(RANKED_POINTS.player / 2));
+    expect(RANKED_BOT_POINTS.cpu).toBe(RANKED_POINTS.cpu);
+    // vittoria, pareggio e sconfitta contro il bot (e i normali punti contro un giocatore)
+    const base = { ...starterProgress(seededRng('x')), ranked: { points: 600, best: 1 } };
+    expect(applyRanked(base, 'player', false, true).result).toMatchObject({ delta: 12, bot: true });
+    expect(applyRanked(base, 'draw', false, true).result.delta).toBe(2);
+    expect(applyRanked(base, 'cpu', false, true).result.delta).toBe(-19);
+    expect(applyRanked(base, 'player').result.delta).toBe(25);
   });
 
   it('i punti campionato non arrivano mai dal telefono', async () => {

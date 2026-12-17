@@ -97,6 +97,7 @@ export interface PvpRecord {
   createdAt: number;
   bestOf?: number; // partite della serie (assente = 3); la gara classificata è secca (1)
   ranked?: { host: number; guest: number }; // gara classificata: punti campionato dei due all'inizio
+  bot?: boolean; // gara classificata contro il bot: l'host è il giocatore, l'ospite (guest null) è il bot
 }
 
 // cosa sa il telefono della sfida
@@ -115,12 +116,14 @@ export interface PvpInfo {
   opponentIsFriend: boolean;
   bestOf: number; // 3 nella sfida tra amici, 1 nella gara classificata
   opponentPoints?: number; // gara classificata: punti campionato dell'avversario
+  bot?: boolean; // l'avversario è il bot
 }
 
 // in coda per la gara classificata
 export interface QueueInfo {
   waited: number; // ms
   searching: number; // altri giocatori in coda in questo momento
+  botIn?: number; // ms prima di correre contro il bot, se nessun giocatore arriva
 }
 
 // scambio proposto: from cede `give` e riceve `want` da to
@@ -326,7 +329,7 @@ export interface Store {
   queueJoin(row: Omit<QueueRow, 'user'>, now: number): Promise<{ joinedAt: number }>;
   // aggiorna "visto adesso"; null se non sei più in coda (preso da un avversario o mai entrato)
   queueTouch(now: number): Promise<(Omit<QueueRow, 'user'> & { joinedAt: number }) | null>;
-  queueLeave(): Promise<void>;
+  queueLeave(): Promise<boolean>; // false: non ero (più) in coda, per esempio appena preso da un avversario
   // prende (e toglie dalla coda, insieme a te) un altro giocatore in coda da poco, con punti tra lo e hi; il più
   // vicino ai tuoi punti. Atomico: due richieste non possono prendere lo stesso giocatore.
   queueClaim(points: number, lo: number, hi: number, freshSince: number): Promise<QueueRow | null>;

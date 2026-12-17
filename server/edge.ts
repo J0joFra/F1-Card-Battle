@@ -438,8 +438,9 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       return { points: data.points as number, name: (data.name as string | null) ?? null, deck: data.deck as string[], date: data.date as string, joinedAt: Date.parse(data.joined_at as string) };
     },
     async queueLeave() {
-      const { error } = await admin.from('ranked_queue').delete().eq('user_id', userId);
+      const { data, error } = await admin.from('ranked_queue').delete().eq('user_id', userId).select('user_id');
       if (error) throw error;
+      return (data?.length ?? 0) > 0;
     },
     async queueClaim(points, lo, hi, freshSince) {
       const { data, error } = await admin.rpc('ranked_claim', { me: userId, lo, hi, fresh: new Date(freshSince).toISOString(), target: points });
