@@ -3,7 +3,7 @@ import { ChevronRight, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react
 import { useI18n, type TFn, type TKey } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
-import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
+import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PLAYER_WAIT_MS, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import type { PlayerProfile } from '../game/profile';
 import type { QueueInfo } from '../server/actions';
@@ -189,7 +189,8 @@ export function RankedQueue({ queue, progress, onCancel }: { queue: QueueInfo; p
     return () => clearInterval(id);
   }, []);
   const secs = Math.max(0, Math.floor((now - started) / 1000));
-  const lonely = secs >= 15 && queue.searching === 0;
+  // nessun avversario dopo l'attesa per i giocatori: conto alla rovescia per il bot (o invito a un amico)
+  const lonely = queue.botIn !== undefined ? secs * 1000 >= PLAYER_WAIT_MS : secs >= 15 && queue.searching === 0;
   return (
     <div className="overlay modal-backdrop ranked-queue">
       <div className="modal pop" role="dialog" aria-modal="true">

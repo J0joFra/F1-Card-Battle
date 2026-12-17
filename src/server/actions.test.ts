@@ -1295,24 +1295,20 @@ describe('server: gara classificata', () => {
     expect((await join(t.anna, t.c)).pvp!.id).toBe(b.pvp!.id);
   });
 
-  it('punti lontani: niente accoppiamento finché la ricerca non si allarga, e mai con un altro campionato', async () => {
+  it('punti lontani: niente accoppiamento fuori dalla finestra di ricerca, mai con un altro campionato; poi il bot', async () => {
     const t = setup();
     await join(t.carla, t.c); // Karting KZ: altro campionato
     await join(t.dario, t.c); // OK-Junior come Anna, ma 380 punti sopra
     expect((await join(t.anna, t.c)).queue).toEqual({ waited: 0, searching: 2, botIn: BOT_AFTER_MS });
-    t.tick(10_000);
-    await handle({ action: 'ranked_poll' }, t.carla, t.c);
-    await handle({ action: 'ranked_poll' }, t.dario, t.c);
-    expect((await handle({ action: 'ranked_poll' }, t.anna, t.c)).queue).toBeDefined();
-    t.tick(10_000);
-    await handle({ action: 'ranked_poll' }, t.carla, t.c);
-    await handle({ action: 'ranked_poll' }, t.dario, t.c);
-    const got = await handle({ action: 'ranked_poll' }, t.anna, t.c);
-    expect(got.pvp?.opponent).toBe('Dario');
-    // Carla: nessuno del suo campionato; passato il tempo d'attesa corre contro il bot, mai con un altro campionato
-    const carla = await handle({ action: 'ranked_poll' }, t.carla, t.c);
-    expect(carla.pvp).toMatchObject({ bot: true });
-    expect(leagueOf(carla.pvp!.opponentPoints!)).toBe(leagueOf(1400));
+    t.tick(BOT_AFTER_MS - 1000);
+    for (const s of [t.carla, t.dario, t.anna]) expect((await handle({ action: 'ranked_poll' }, s, t.c)).queue).toBeDefined();
+    t.tick(1000);
+    // nessun avversario abbastanza vicino: ognuno corre contro il bot del suo campionato
+    for (const [s, pts] of [[t.anna, 100], [t.carla, 1400]] as const) {
+      const got = await handle({ action: 'ranked_poll' }, s, t.c);
+      expect(got.pvp).toMatchObject({ bot: true });
+      expect(leagueOf(got.pvp!.opponentPoints!)).toBe(leagueOf(pts));
+    }
   });
 
   it('chi ha chiuso l\'app (non controlla da un po\') non viene preso; uscire dalla coda', async () => {
