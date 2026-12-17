@@ -1205,6 +1205,7 @@ export default function App() {
       )}
       {series.status === "finished" &&
         !series.opponentIsFriend &&
+        !series.bot &&
         !friendAdded && (
           <button className="btn ghost friend-btn" onClick={addFriend}>
             <UserPlus size={16} />{" "}

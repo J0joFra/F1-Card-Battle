@@ -201,7 +201,11 @@ export function RankedQueue({ queue, progress, onCancel }: { queue: QueueInfo; p
         </p>
         {lonely && (
           <div className="rk-lonely">
-            <p>{t('rk_lonely')}</p>
+            <p>
+              {queue.botIn !== undefined
+                ? t('rk_botSoon', { s: Math.max(1, Math.ceil((queue.botIn - (now - started - queue.waited)) / 1000)) })
+                : t('rk_lonely')}
+            </p>
             <InviteFriend compact />
           </div>
         )}
@@ -224,7 +228,13 @@ export function RankedOutcome({ result }: { result: RankedResult }) {
           <Trophy size={14} /> {result.delta >= 0 ? '+' : ''}
           {result.delta} · {result.points}
         </b>
-        {result.noPoints ? <small>{t('rk_noPointsSame')}</small> : result.forfeit && <small>{t('rk_forfeitPts')}</small>}
+        {result.noPoints ? (
+          <small>{t('rk_noPointsSame')}</small>
+        ) : result.forfeit ? (
+          <small>{t('rk_forfeitPts')}</small>
+        ) : (
+          result.bot && <small>{t('rk_botPts')}</small>
+        )}
         {result.promoted !== undefined ? (
           <>
             <strong>{t('rk_promoted', { league: leagueName(result.promoted, t) })}</strong>

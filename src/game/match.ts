@@ -160,6 +160,7 @@ export interface MatchRewards {
 export interface MatchEndOptions {
   daily?: boolean; // sfida del giorno
   friend?: boolean; // sfida contro un amico
+  bot?: boolean; // gara classificata contro il bot: crediti come online, ma non conta come vittoria online
   outcome?: Exclude<MatchOutcome, null>; // esito già deciso (es. l'avversario ha abbandonato)
 }
 
@@ -194,7 +195,7 @@ export function applyMatchEnd(
         ? MATCH_CREDITS[outcome]
         : LEVEL_CREDITS[state.level ?? 'normal'][outcome]) + (firstWin ? FIRST_WIN_CREDITS : 0);
   next = { ...next, credits: next.credits + credits, ...(firstWin ? { firstWin: today } : {}) };
-  next = bumpStats(next, matchStats(state, outcome === 'player', !!opts.friend));
+  next = bumpStats(next, matchStats(state, outcome === 'player', !!opts.friend && !opts.bot));
   const streak = next.daily.streak;
   if (streak > (next.stats?.bestStreak ?? 0)) next = { ...next, stats: { ...next.stats, bestStreak: streak } };
   return {

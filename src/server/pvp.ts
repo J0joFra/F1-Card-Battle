@@ -1,11 +1,14 @@
-import { STATS } from '../game/cards';
+import { PLAYABLE_CARDS, STATS } from '../game/cards';
 import { boostsOf, deckCapsOf, rankedDeckIds, seriesDecks, spendBoost } from '../game/collection';
 import type { MatchRewards } from '../game/match';
-import { applyRanked, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, leagueRange, rankedOf } from '../game/ranked';
+import { applyRanked, BOT_AFTER_MS, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, leagueRange, rankedOf } from '../game/ranked';
 import {
   availableStats,
   autoMove,
   bestStat,
+  buildCpuDeck,
+  cpuPickCard,
+  handOf,
   commitMove,
   currentCards,
   HAND_SIZE,
@@ -89,6 +92,7 @@ async function pvpResponse(store: Store, id: string, rec: PvpRecord, now: number
     opponentIsFriend: finished && opponentId ? await store.isFriend(opponentId) : false,
     bestOf: rec.bestOf ?? SERIES_GAMES,
     ...(rec.ranked ? { opponentPoints: side === 'player' ? rec.ranked.guest : rec.ranked.host } : {}),
+    ...(rec.bot ? { bot: true } : {}),
   };
   const res: GameResponse = { pvp: info };
   const g = typeof game === 'number' && game >= 0 && game < rec.games.length ? game : current;
@@ -133,6 +137,7 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
   const results = [...rec.results];
   let gameOver: Outcome | null = null;
   if (next) {
+    next = rec.bot ? botTurn(next, ctx) : next;
     games[games.length - 1] = storeMatch(next);
     gameOver = matchOutcome(next);
     if (gameOver) results.push(gameOver);
@@ -167,8 +172,9 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
   // gara classificata "regalata": l'avversario esce subito, o i due si sono già sfidati troppe volte oggi
   const quick = !!saved.ranked && !!saved.forfeit && games.length === 1 && last.history.length < RANKED_MIN_ROUNDS;
   const same =
-    !!saved.ranked && (await store.rankedPairCount(saved.host, saved.guest!, now - 24 * 3_600_000)) > RANKED_SAME_OPPONENT;
+    !!saved.ranked && !saved.bot && (await store.rankedPairCount(saved.host, saved.guest!, now - 24 * 3_600_000)) > RANKED_SAME_OPPONENT;
   for (const side of ['player', 'cpu'] as const) {
+    if (side === 'cpu' && saved.bot) continue; // il bot non ha un profilo
     const uid = side === 'player' ? saved.host : saved.guest!;
     const date = (side === 'player' ? saved.hostDate : saved.guestDate) ?? ctx.today;
     await withProfile(
@@ -178,7 +184,7 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
         const mine = forSide(outcome, side);
         // vittoria per abbandono lampo: nessun premio della partita a chi resta
         const gift = mine === 'player' && quick;
-        const end = gift ? { progress: p, rewards: { packEarned: false, dailyWon: false, missionsCompleted: 0, credits: 0 } as MatchRewards } : applyMatchEnd(p, asSide(last, side), date, { friend: true, outcome: mine });
+        const end = gift ? { progress: p, rewards: { packEarned: false, dailyWon: false, missionsCompleted: 0, credits: 0 } as MatchRewards } : applyMatchEnd(p, asSide(last, side), date, { friend: true, bot: !!saved.bot, outcome: mine });
         let progress = end.progress;
         let got = end.rewards;
         // gara classificata: punti campionato (ed eventuale promozione con il suo premio)
@@ -187,7 +193,7 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
             const r = rankedOf(progress);
             got = { ...got, ranked: { delta: 0, points: r.points, league: leagueOf(r.points), noPoints: 'same' } };
           } else {
-            const r = applyRanked(progress, mine, !!saved.forfeit);
+            const r = applyRanked(progress, mine, !!saved.forfeit, !!saved.bot);
             progress = r.progress;
             got = { ...got, ranked: r.result };
           }
@@ -237,6 +243,61 @@ async function startSeries(store: Store, ctx: Ctx, id: string, rec: PvpRecord, r
 
 const newCode = (ctx: Ctx) => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(ctx.rng() * CODE_CHARS.length)]).join('');
 
+// ---- bot della gara classificata ----
+// Se nessun giocatore del campionato arriva entro BOT_AFTER_MS, si corre contro il bot: stesse regole
+// (modalità Strategica, mazzo con la stessa composizione di rarità del giocatore), ma coppe vinte dimezzate.
+const BOT_NAMES = ['Pistone', 'Turbo', 'Cordolo', 'Scia', 'Pitlane', 'Diffusore', 'Alettone', 'Chicane'];
+
+// Il bot sceglie subito la sua mossa del round, senza guardare quella del giocatore (come la CPU dell'allenamento).
+function botTurn(s: MatchState, ctx: Ctx): MatchState {
+  if (!s.hand || matchOutcome(s) || s.pending?.cpu) return s;
+  const pick = cpuPickCard(s, ctx.rng);
+  const played = pick.state.cpu[s.round].id;
+  const card = Math.max(0, handOf(s, 'cpu').findIndex((c) => c.id === played));
+  return commitMove(s, 'cpu', { card, ...(s.chooser === 'cpu' ? { stat: pick.stat } : {}) });
+}
+
+async function startBot(store: Store, ctx: Ctx, me: Omit<QueueRow, 'user'> & { joinedAt: number }): Promise<GameResponse> {
+  const now = nowOf(ctx);
+  // esco dalla coda; se non c'ero più mi ha appena preso un giocatore vero: si gioca quella partita
+  if (!(await store.queueLeave())) {
+    const active = await activeRankedResponse(store, now);
+    if (active) return active;
+    throw new GameError('not_queued', 409);
+  }
+  const myDeck = me.deck.map(cardOrThrow);
+  const botDeck = buildCpuDeck(myDeck, ctx.rng, PLAYABLE_CARDS, 3);
+  const league = leagueRange(me.points);
+  const botPoints = Math.min(league.hi, Math.max(league.lo, me.points + Math.round((ctx.rng() - 0.5) * 120)));
+  const leader = firstLeader(myDeck, botDeck, me.points, botPoints, ctx.rng);
+  const first = botTurn(newMatch(myDeck, botDeck, ctx.rng, leader, HAND_SIZE), ctx);
+  const rec: PvpRecord = {
+    code: newCode(ctx),
+    status: 'playing',
+    host: store.me.id,
+    hostName: store.me.name,
+    hostDecks: [me.deck],
+    hostDate: me.date,
+    invitee: null,
+    guest: null,
+    guestName: `🤖 Bot ${BOT_NAMES[Math.floor(ctx.rng() * BOT_NAMES.length)]}`,
+    guestDecks: [botDeck.map((c) => c.id)],
+    guestDate: me.date,
+    games: [storeMatch(first)],
+    results: [],
+    deadline: now + PVP_TURN_MS,
+    forfeit: null,
+    rewards: {},
+    createdAt: now,
+    bestOf: 1,
+    ranked: { host: me.points, guest: botPoints },
+    bot: true,
+  };
+  const id = await store.createPvp(rec);
+  if (!id) throw new GameError('busy', 409);
+  return pvpResponse(store, id, rec, now);
+}
+
 // Cerca un avversario per chi è in coda (me): se c'è, toglie entrambi dalla coda e crea la partita.
 // L'host è l'avversario (era in coda per primo), l'ospite sono io.
 async function tryPair(store: Store, ctx: Ctx, me: Omit<QueueRow, 'user'> & { joinedAt: number }): Promise<GameResponse> {
@@ -247,8 +308,11 @@ async function tryPair(store: Store, ctx: Ctx, me: Omit<QueueRow, 'user'> & { jo
   const league = leagueRange(me.points);
   const opp = await store.queueClaim(me.points, Math.max(league.lo, me.points - w), Math.min(league.hi, me.points + w), fresh);
   if (!opp) {
+    // prima sempre un giocatore vero; il bot solo dopo BOT_AFTER_MS di attesa
+    const waited = now - me.joinedAt;
+    if (waited >= BOT_AFTER_MS) return startBot(store, ctx, me);
     const searching = Math.max(0, (await store.queueCount(fresh)) - 1);
-    return { queue: { waited: now - me.joinedAt, searching } };
+    return { queue: { waited, searching, botIn: BOT_AFTER_MS - waited } };
   }
   // gara classificata: modalità Strategica (mano di 3 carte, jolly di gara per entrambi)
   // guida il primo round chi ha la carta più debole (vedi firstLeader)

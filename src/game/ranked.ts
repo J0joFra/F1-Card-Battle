@@ -22,6 +22,10 @@ export const LEAGUES = [
 export type LeagueId = (typeof LEAGUES)[number]['id'];
 
 export const RANKED_POINTS = { player: 25, draw: 5, cpu: -19 } as const;
+// Contro il bot (quando nessun giocatore del campionato è online): coppe vinte dimezzate, quelle perse uguali.
+export const RANKED_BOT_POINTS = { player: 12, draw: 2, cpu: RANKED_POINTS.cpu } as const;
+// in coda si cerca prima un giocatore vero; dopo BOT_AFTER_MS senza avversari si corre contro il bot
+export const BOT_AFTER_MS = 20_000;
 
 // Abbandono: chi esce perde poche coppe e chi resta ne prende poche, così regalare vittorie non conviene
 // (un secondo account o un amico che abbandona subito). Se l'avversario esce prima di RANKED_MIN_ROUNDS round,
@@ -88,18 +92,19 @@ export interface RankedResult {
   promoted?: number; // nuovo campionato raggiunto per la prima volta
   noPoints?: 'same'; // nessuna coppa: già troppe gare con questo avversario oggi
   forfeit?: boolean; // gara finita per abbandono (coppe ridotte)
+  bot?: boolean; // gara contro il bot (coppe vinte dimezzate)
   packs?: number;
   credits?: number;
 }
 
 // Fine di una gara classificata: punti, eventuale promozione e premio (dal punto di vista del giocatore).
-export function applyRanked(p: Progress, outcome: Exclude<MatchOutcome, null>, forfeit = false): { progress: Progress; result: RankedResult } {
+export function applyRanked(p: Progress, outcome: Exclude<MatchOutcome, null>, forfeit = false, bot = false): { progress: Progress; result: RankedResult } {
   const r = rankedOf(p);
   // si può retrocedere di campionato, ma le coppe non scendono mai sotto zero
-  const change = forfeit ? (outcome === 'player' ? RANKED_FORFEIT.winner : RANKED_FORFEIT.quitter) : RANKED_POINTS[outcome];
+  const change = forfeit ? (outcome === 'player' ? RANKED_FORFEIT.winner : RANKED_FORFEIT.quitter) : (bot ? RANKED_BOT_POINTS : RANKED_POINTS)[outcome];
   const points = Math.max(0, r.points + change);
   const league = leagueOf(points);
-  const result: RankedResult = { delta: points - r.points, points, league, ...(forfeit ? { forfeit: true } : {}) };
+  const result: RankedResult = { delta: points - r.points, points, league, ...(forfeit ? { forfeit: true } : {}), ...(bot ? { bot: true } : {}) };
   let next: Progress = { ...p, ranked: { points, best: Math.max(r.best, league) } };
   if (league > r.best) {
     let packs = 0;
