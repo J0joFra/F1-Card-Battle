@@ -338,23 +338,39 @@ export function DevTag({ full = false }: { full?: boolean }) {
   );
 }
 
+const TOP_POLL_MS = 10_000;
+
 // Tendina dal basso con la top 100 Ranked di oggi: posizione, giocatore, coppe e chi è online
-export function TopSheet({ onClose }: { onClose: () => void }) {
+export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (rank: number | null) => void }) {
   const { t } = useI18n();
   const [top, setTop] = useState<TopPlayer[] | null>(null);
   const [error, setError] = useState(false);
   const meRef = useRef<HTMLLIElement>(null);
+  // classifica in tempo reale: si ricarica ogni pochi secondi finché la tendina è aperta
   useEffect(() => {
     let alive = true;
-    callGame({ action: 'ranked_top' })
-      .then((r) => alive && setTop(r.top ?? []))
-      .catch(() => alive && setError(true));
+    const load = () =>
+      callGame({ action: 'ranked_top' })
+        .then((r) => {
+          if (!alive) return;
+          const list = r.top ?? [];
+          setTop(list);
+          onMine?.(list.find((p) => p.me)?.rank ?? null);
+        })
+        .catch(() => alive && setError(true));
+    void load();
+    const id = setInterval(load, TOP_POLL_MS);
     return () => {
       alive = false;
+      clearInterval(id);
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const scrolled = useRef(false);
   useEffect(() => {
-    if (top) meRef.current?.scrollIntoView({ block: 'center' });
+    if (top && !scrolled.current) {
+      scrolled.current = true;
+      meRef.current?.scrollIntoView({ block: 'center' });
+    }
   }, [top]);
   const online = top?.filter((p) => p.online).length ?? 0;
   return (

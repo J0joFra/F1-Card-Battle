@@ -376,17 +376,15 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       if (error) throw error;
       return count ?? 0;
     },
-    async rankedRanks(ids, today) {
-      const { error: e1 } = await admin.rpc('ranked_board_refresh', { today });
-      if (e1) throw e1;
-      const { data, error } = await admin.from('ranked_board').select('user_id, rank').in('user_id', ids);
+    // classifica in tempo reale (top 100 calcolata dai punti attuali a ogni richiesta)
+    async rankedRanks(ids) {
+      const { data, error } = await admin.rpc('ranked_live');
       if (error) throw error;
-      return Object.fromEntries((data ?? []).map((r) => [r.user_id as string, r.rank as number]));
+      const want = new Set(ids);
+      return Object.fromEntries(((data ?? []) as { user_id: string; rank: number }[]).filter((r) => want.has(r.user_id)).map((r) => [r.user_id, r.rank]));
     },
-    async rankedTop(today) {
-      const { error: e1 } = await admin.rpc('ranked_board_refresh', { today });
-      if (e1) throw e1;
-      const { data, error } = await admin.from('ranked_board').select('user_id, rank, points').order('rank').limit(100);
+    async rankedTop() {
+      const { data, error } = await admin.rpc('ranked_live');
       if (error) throw error;
       const rows = (data ?? []) as { user_id: string; rank: number; points: number }[];
       if (!rows.length) return [];

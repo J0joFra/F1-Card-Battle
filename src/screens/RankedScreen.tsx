@@ -4,7 +4,8 @@ import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, leagueProgre
 import type { Progress } from '../game/collection';
 import { DevTag, LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, TopSheet, leagueName } from '../components/Ranked';
 import type { PlayerProfile } from '../game/profile';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { callGame } from '../lib/api';
 import { coin } from '../lib/season';
 
 /*
@@ -23,14 +24,26 @@ interface Props {
   username?: string | null;
   rank?: number | null; // posizione nella top 100 di oggi
   dev?: boolean; // sei lo sviluppatore del gioco
+  onRank?: (rank: number | null) => void; // la tua posizione appena letta (classifica in tempo reale)
 }
 
-export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank, dev }: Props) {
+export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank, dev, onRank }: Props) {
   const { t } = useI18n();
   const { points, best } = rankedOf(progress);
   const { league, ratio, toNext } = leagueProgress(points);
   const [intro, setIntro] = useState(false);
   const [showTop, setShowTop] = useState(false);
+  // la classifica cambia in tempo reale: entrando nella pagina si rilegge la tua posizione
+  useEffect(() => {
+    if (!online || !onRank) return;
+    let alive = true;
+    callGame({ action: 'ranked_top' })
+      .then((r) => alive && onRank(r.top?.find((p) => p.me)?.rank ?? null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [online, points]); // eslint-disable-line react-hooks/exhaustive-deps
   const road = LEAGUES.map((l, i) => ({ ...l, i })).reverse();
   return (
     <div className="screen ranked">
@@ -116,7 +129,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
       </section>
 
       {intro && <LeagueIntro league={league} onDone={() => setIntro(false)} />}
-      {showTop && <TopSheet onClose={() => setShowTop(false)} />}
+      {showTop && <TopSheet onClose={() => setShowTop(false)} onMine={onRank} />}
     </div>
   );
 }

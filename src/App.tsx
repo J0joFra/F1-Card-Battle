@@ -1427,6 +1427,7 @@ export default function App() {
               username={account.username}
               rank={account.rank}
               dev={account.dev}
+              onRank={account.setRank}
               onProfile={() => setProfileEditor({ mode: "create" })}
               tabs={socialTabs}
             />

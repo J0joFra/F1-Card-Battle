@@ -375,7 +375,7 @@ export interface Store {
   countOnline(since: number): Promise<number>;
   // posizioni nella top 100 Ranked di oggi (la classifica si rifà una volta al giorno) per questi account
   rankedRanks(ids: string[], today: string): Promise<Record<string, number>>;
-  // la top 100 di oggi, in ordine, con nome, avatar e ultima volta visti (ms)
+  // la top 100 in tempo reale, in ordine, con nome, avatar e ultima volta visti (ms)
   rankedTop(today: string): Promise<{ id: string; rank: number; points: number; name: string | null; avatar: Avatar | null; lastSeen: number | null }[]>;
   // account dello sviluppatore del gioco (etichetta "Sviluppatore" visibile a tutti)
   devAccounts(): string[];

@@ -79,7 +79,8 @@ export interface Account {
   // amministratore: può dare un nuovo codice a chi l'ha dimenticato
   admin: boolean;
   dev: boolean; // account dello sviluppatore del gioco (etichetta sul profilo)
-  rank: number | null; // posizione nella top 100 Ranked di oggi (null = fuori)
+  rank: number | null; // posizione nella top 100 Ranked (null = fuori), in tempo reale
+  setRank: (rank: number | null) => void; // aggiornata dalla classifica appena letta
   adminResetCode: (username: string) => Promise<{ code?: string; target?: string; error?: string }>;
   updateProfile: (input: Partial<ProfileInput>) => Promise<void>;
   // elimina l'account sul server (carte, progressi, amici) ed esce
@@ -359,6 +360,7 @@ export function useAccount(
     admin,
     dev,
     rank,
+    setRank,
     adminResetCode,
     connectPlayGames,
     updateProfile,
