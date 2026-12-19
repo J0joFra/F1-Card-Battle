@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeftRight, Check, Plus, Search, UserPlus, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Plus, Search, UserPlus, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { coin } from '../lib/season';
 import { ALL_CARDS, CARD_BY_ID, rarityLabel } from '../game/cards';
@@ -124,7 +124,17 @@ export function MarketScreen({ account, progress, today, tabs, call, onProfile }
           <b>
             <ArrowLeftRight size={16} /> {t('mk_title')}
           </b>
-          <p className="muted">{t('mk_hint', { n: MARKET_WANTS_MAX, c: MARKET_REWARD, h: MARKET_TTL_MS / 3_600_000 })}</p>
+        <ol className="mk-how">
+          <li>
+            <span>1</span> {t('mk_how1')}
+          </li>
+          <li>
+            <span>2</span> {t('mk_how2', { n: MARKET_WANTS_MAX })}
+          </li>
+          <li>
+            <span>3</span> {t('mk_how3', { c: MARKET_REWARD, h: MARKET_TTL_MS / 3_600_000 })}
+          </li>
+        </ol>
           <button className="btn primary block" onClick={onProfile}>
             {t('rk_needProfile')}
           </button>
@@ -142,11 +152,21 @@ export function MarketScreen({ account, progress, today, tabs, call, onProfile }
           <b>
             <ArrowLeftRight size={16} /> {t('mk_title')}
           </b>
-          <button className="btn primary small" disabled={openMine >= MARKET_OPEN_MAX || busy} onClick={() => setCreating(true)}>
-            <Plus size={15} /> {t('mk_new')}
-          </button>
         </div>
-        <p className="muted small">{t('mk_hint', { n: MARKET_WANTS_MAX, c: MARKET_REWARD, h: MARKET_TTL_MS / 3_600_000 })}</p>
+        <ol className="mk-how">
+          <li>
+            <span>1</span> {t('mk_how1')}
+          </li>
+          <li>
+            <span>2</span> {t('mk_how2', { n: MARKET_WANTS_MAX })}
+          </li>
+          <li>
+            <span>3</span> {t('mk_how3', { c: MARKET_REWARD, h: MARKET_TTL_MS / 3_600_000 })}
+          </li>
+        </ol>
+        <button className="btn primary block mk-newbtn" disabled={openMine >= MARKET_OPEN_MAX || busy} onClick={() => setCreating(true)}>
+          <Plus size={17} /> {t('mk_new')}
+        </button>
         {openMine >= MARKET_OPEN_MAX && <p className="muted small">{t('mk_openMax', { n: MARKET_OPEN_MAX })}</p>}
         {note && <p className="tr-done">{note}</p>}
       </section>
@@ -167,8 +187,13 @@ export function MarketScreen({ account, progress, today, tabs, call, onProfile }
                     <div className="mk-row">
                       <div className="mk-give">
                         <CardView card={CARD_BY_ID.get(o.mine ? o.got! : o.give)!} size="sm" />
+                        <div className="mk-gname">
+                          <small className="mk-label">{t('mk_youGot')}</small>
+                          <b>{CARD_BY_ID.get(o.mine ? o.got! : o.give)?.driver.name}</b>
+                          {!o.mine && <small>+{MARKET_REWARD} {coin()}</small>}
+                          {friendBtn(o)}
+                        </div>
                       </div>
-                      {friendBtn(o)}
                     </div>
                   </>
                 ) : (
@@ -210,8 +235,10 @@ export function MarketScreen({ account, progress, today, tabs, call, onProfile }
               <li key={o.id} className="mk-offer">
                 <div className="mk-owner">
                   {o.avatar ? <PlayerAvatar avatar={o.avatar} size={30} /> : <span className="mk-dot" />}
-                  <b>{o.ownerName ?? '?'}</b>
-                  <small className="muted">· {t('mk_left', { t: left(o.expiresAt - now) })}</small>
+                  <span className="mk-oname">
+                    <b>{o.ownerName ?? '?'}</b>
+                    <small className="muted">{t('mk_left', { t: left(o.expiresAt - now) })}</small>
+                  </span>
                   {friendBtn(o)}
                 </div>
                 <OfferCards offer={o} progress={progress} disabled={busy || fillsFull} onGive={(w) => fill(o, w)} />
@@ -240,21 +267,27 @@ export function MarketScreen({ account, progress, today, tabs, call, onProfile }
   );
 }
 
-// carta offerta a sinistra, carte cercate a destra; con onGive, sotto le carte che puoi cedere c'è "Cedi"
+// sopra la carta offerta (con nome e scuderia), sotto le carte cercate; con onGive, "Cedi" sotto quelle che hai doppie
 function OfferCards({ offer, progress, disabled, onGive }: { offer: MarketOffer; progress?: Progress; disabled?: boolean; onGive?: (want: string) => void }) {
   const { t } = useI18n();
   const give = CARD_BY_ID.get(offer.give);
   if (!give) return null;
   return (
     <div className="mk-cards">
-      <div className="mk-give">
-        <small>{t('mk_offers')}</small>
-        <CardView card={give} size="sm" />
-        {progress && !progress.owned[give.id] && <span className="mk-new">NEW</span>}
+      <div className="mk-line">
+        <small className="mk-label">{t('mk_offers')}</small>
+        <div className="mk-give">
+          <CardView card={give} size="sm" />
+          <div className="mk-gname">
+            <b>{give.driver.name}</b>
+            <small>{give.team.name}</small>
+            <span className={`mk-rarity rarity-${give.rarity}`}>{rarityLabel(give.rarity)}</span>
+            {progress && !progress.owned[give.id] && <span className="mk-new">{t('mk_newCard')}</span>}
+          </div>
+        </div>
       </div>
-      <ArrowLeftRight size={20} className="tr-arrow" />
-      <div className="mk-wants">
-        <small>{t('mk_wants')}</small>
+      <div className="mk-line">
+        <small className="mk-label">{t('mk_oneOf')}</small>
         <div className="mk-wants-row">
           {offer.wants.map((w) => {
             const c = CARD_BY_ID.get(w);
@@ -264,9 +297,9 @@ function OfferCards({ offer, progress, disabled, onGive }: { offer: MarketOffer;
               <div key={w} className={`mk-want ${progress && !mine ? 'dim' : ''}`}>
                 <CardView card={c} size="sm" />
                 {onGive && mine && (
-                  <button className="btn primary small" disabled={disabled} onClick={() => onGive(w)}>
-                    {t('mk_give')} +{coin()}
-                    {MARKET_REWARD}
+                  <button className="btn primary small block" disabled={disabled} onClick={() => onGive(w)}>
+                    {t('mk_give')} +{MARKET_REWARD}
+                    {coin()}
                   </button>
                 )}
               </div>
@@ -278,92 +311,202 @@ function OfferCards({ offer, progress, disabled, onGive }: { offer: MarketOffer;
   );
 }
 
-// nuova offerta: prima il doppione da offrire, poi fino a 3 carte della stessa rarità che non hai
+const WANTS_PAGE = 12;
+
+// griglia di carte da scegliere, 12 alla volta ("Mostra altre")
+function PickGrid({ cards, more, onMore, onPick, selected, count }: { cards: Card[]; more: number; onMore: () => void; onPick: (c: Card) => void; selected?: string[]; count?: (c: Card) => number }) {
+  const { t } = useI18n();
+  if (!cards.length) return <p className="muted">{t('mk_noResults')}</p>;
+  const shown = cards.slice(0, WANTS_PAGE * (more + 1));
+  return (
+    <>
+      <div className="mk-grid">
+        {shown.map((c) => (
+          <button key={c.id} className={`tr-pick ${selected?.includes(c.id) ? 'on' : ''}`} onClick={() => onPick(c)}>
+            <CardView card={c} size="sm" count={count?.(c)} />
+          </button>
+        ))}
+      </div>
+      {shown.length < cards.length && (
+        <button className="btn ghost small block" onClick={onMore}>
+          {t('mk_more', { n: cards.length - shown.length })}
+        </button>
+      )}
+    </>
+  );
+}
+
+// nuova offerta, un passo alla volta: 1 la rarità, 2 il doppione, 3 fino a 3 carte di quella rarità che non hai
 function OfferSheet({ progress, busy, onClose, onPublish }: { progress: Progress; busy: boolean; onClose: () => void; onPublish: (give: string, wants: string[]) => void }) {
   const { t } = useI18n();
+  const [rar, setRar] = useState<Rarity | null>(null);
   const [give, setGive] = useState<string | null>(null);
   const [wants, setWants] = useState<string[]>([]);
   const [q, setQ] = useState('');
-  const dupes = useMemo(() => giveable(progress).sort(byValue), [progress]);
+  const [team, setTeam] = useState('');
+  const [more, setMore] = useState(0);
+  const step = !rar ? 1 : !give ? 2 : 3;
+  // per ogni rarità: i tuoi doppioni e quante carte ti mancano (solo le rarità in cui puoi offrire qualcosa)
+  const groups = useMemo(() => {
+    const dupes = giveable(progress);
+    return RARITY_ORDER.map((r) => ({
+      rarity: r,
+      dupes: dupes.filter((c) => c.rarity === r).sort(byValue),
+      missing: ALL_CARDS.filter((c) => tradeableCard(c) && c.rarity === r && !progress.owned[c.id]).length,
+    })).filter((g) => g.dupes.length && g.missing);
+  }, [progress]);
+  const group = groups.find((g) => g.rarity === rar);
   const giveCard = give ? CARD_BY_ID.get(give) : undefined;
-  const options = useMemo(() => {
-    if (!giveCard) return [];
-    const s = q.trim().toLowerCase();
-    return ALL_CARDS.filter(
-      (c) =>
-        tradeableCard(c) &&
-        c.rarity === giveCard.rarity &&
-        c.id !== giveCard.id &&
-        !progress.owned[c.id] &&
-        (!s || c.driver.name.toLowerCase().includes(s) || c.team.name.toLowerCase().includes(s)),
-    ).sort(byValue);
-  }, [giveCard, q, progress]);
+  const missing = useMemo(
+    () => (rar ? ALL_CARDS.filter((c) => tradeableCard(c) && c.rarity === rar && !progress.owned[c.id]).sort(byValue) : []),
+    [rar, progress],
+  );
+  const s = q.trim().toLowerCase();
+  const filtered = (list: Card[]) =>
+    list.filter((c) => (!team || c.team.name === team) && (!s || c.driver.name.toLowerCase().includes(s) || c.team.name.toLowerCase().includes(s)));
+  const options = filtered(missing);
+  const resetFilters = () => {
+    setQ('');
+    setTeam('');
+    setMore(0);
+  };
+  function pickGive(id: string) {
+    setGive(id);
+    resetFilters();
+  }
+  // ricerca per nome e scelta della scuderia (tra quelle delle carte in elenco)
+  const filters = (list: Card[]) =>
+    list.length > WANTS_PAGE ? (
+      <div className="mk-filters">
+        <label className="mk-search">
+          <Search size={16} />
+          <input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setMore(0);
+            }}
+            placeholder={t('mk_search')}
+          />
+        </label>
+        <select
+          className="mk-team"
+          value={team}
+          onChange={(e) => {
+            setTeam(e.target.value);
+            setMore(0);
+          }}
+        >
+          <option value="">{t('mk_allTeams')}</option>
+          {[...new Set(list.map((c) => c.team.name))].sort().map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </div>
+    ) : null;
 
   function toggle(id: string) {
     setWants((w) => (w.includes(id) ? w.filter((x) => x !== id) : w.length >= MARKET_WANTS_MAX ? w : [...w, id]));
   }
+  function back() {
+    resetFilters();
+    if (step === 3) {
+      setGive(null);
+      setWants([]);
+    } else setRar(null);
+  }
 
   return (
     <div className="overlay sheet-backdrop" onClick={onClose}>
-      <div className="sheet trade-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="sheet trade-sheet mk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="sheet-grip" />
         <header className="sheet-head">
+          {step > 1 ? (
+            <button className="icon-btn" onClick={back} aria-label={t('back')}>
+              <ChevronLeft size={22} />
+            </button>
+          ) : null}
           <h2>{t('mk_new')}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('close')}>
             <X size={20} />
           </button>
         </header>
-        <section className="tr-step">
-          <h3>{t('mk_pickGive')}</h3>
-          {dupes.length === 0 ? (
-            <p className="muted">{t('mk_noDupes')}</p>
-          ) : (
-            <div className="tr-grid">
-              {dupes.map((c) => (
-                <button
-                  key={c.id}
-                  className={`tr-pick ${give === c.id ? 'on' : ''}`}
-                  onClick={() => {
-                    if (give !== c.id) setWants([]);
-                    setGive(c.id);
-                  }}
-                >
-                  <CardView card={c} size="sm" count={progress.owned[c.id]} />
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-        {giveCard && (
+        <ol className="mk-steps" aria-hidden>
+          {[1, 2, 3].map((n) => (
+            <li key={n} className={n === step ? 'on' : n < step ? 'done' : ''}>
+              {n < step ? <Check size={13} /> : n}
+            </li>
+          ))}
+        </ol>
+
+        {step === 1 && (
           <section className="tr-step">
-            <h3>
-              {t('mk_pickWants', { n: MARKET_WANTS_MAX, r: rarityLabel(giveCard.rarity) })}{' '}
-              <small className="muted">
-                {wants.length}/{MARKET_WANTS_MAX}
-              </small>
-            </h3>
-            <label className="mk-search">
-              <Search size={16} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('mk_search')} />
-            </label>
-            {options.length === 0 && !q ? (
-              <p className="muted">{t('mk_noWants', { r: rarityLabel(giveCard.rarity) })}</p>
+            <h3>{t('mk_pickRarity')}</h3>
+            {groups.length === 0 ? (
+              <p className="muted">{t('mk_noDupes')}</p>
             ) : (
-              <div className="tr-grid">
-                {options.map((c) => (
-                  <button key={c.id} className={`tr-pick ${wants.includes(c.id) ? 'on' : ''}`} onClick={() => toggle(c.id)}>
-                    <CardView card={c} size="sm" />
+              <div className="mk-rars">
+                {groups.map((g) => (
+                  <button key={g.rarity} className={`mk-rar rarity-${g.rarity}`} onClick={() => {
+                      setRar(g.rarity);
+                      resetFilters();
+                    }}>
+                    <b>{rarityLabel(g.rarity)}</b>
+                    <small>
+                      {t('mk_dupesN', { n: g.dupes.length })} · {t('mk_missingN', { n: g.missing })}
+                    </small>
+                    <ChevronRight size={18} />
                   </button>
                 ))}
               </div>
             )}
           </section>
         )}
-        <div className="tr-footer">
-          <button className="btn primary big block friend-btn" disabled={!give || !wants.length || busy} onClick={() => give && onPublish(give, wants)}>
-            <ArrowLeftRight size={18} /> {t('mk_publish')}
-          </button>
-        </div>
+
+        {step === 2 && group && (
+          <section className="tr-step">
+            <h3>{t('mk_pickGive')}</h3>
+            {filters(group.dupes)}
+            <PickGrid cards={filtered(group.dupes)} more={more} onMore={() => setMore((m) => m + 1)} count={(c) => progress.owned[c.id]} onPick={(c) => pickGive(c.id)} />
+          </section>
+        )}
+
+        {step === 3 && giveCard && (
+          <section className="tr-step">
+            <div className="mk-pickedgive">
+              <small>{t('mk_offers')}</small>
+              <b>
+                {giveCard.driver.name} · {giveCard.team.name}
+              </b>
+            </div>
+            <h3>
+              {t('mk_pickWants', { n: MARKET_WANTS_MAX })}{' '}
+              <small className="muted">
+                {wants.length}/{MARKET_WANTS_MAX}
+              </small>
+            </h3>
+            {wants.length > 0 && (
+              <div className="mk-chips">
+                {wants.map((id) => (
+                  <button key={id} className="mk-chip" onClick={() => toggle(id)}>
+                    {CARD_BY_ID.get(id)?.driver.name} <X size={13} />
+                  </button>
+                ))}
+              </div>
+            )}
+            {filters(missing)}
+            <PickGrid cards={options} more={more} onMore={() => setMore((m) => m + 1)} selected={wants} onPick={(c) => toggle(c.id)} />
+          </section>
+        )}
+        {step === 3 && (
+          <div className="tr-footer">
+            <button className="btn primary big block friend-btn" disabled={!give || !wants.length || busy} onClick={() => give && onPublish(give, wants)}>
+              <ArrowLeftRight size={18} /> {t('mk_publish')}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
