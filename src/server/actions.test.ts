@@ -8,7 +8,7 @@ import { deckProblems, decksProblems } from '../game/deckRules';
 import { hashRecoveryCode, usernameOf } from '../game/profile';
 import { FIRST_WIN_CREDITS, MATCH_CREDITS, PACK_PRICE } from '../game/collection';
 import { CLASSIC, fillDeck } from '../game/deckRules';
-import { PVP_REVEAL_MS, PVP_TURN_MS, handle, type AccountRow, type Ctx, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type TradeRecord, type SupportRequestRow } from './actions';
+import { PVP_REVEAL_MS, PVP_TURN_MS, handle, type AccountRow, type Ctx, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type TradeRecord, type SupportRequestRow, type OfferRecord } from './actions';
 import { BOT_AFTER_MS, LEAGUE_MAX_ORO, RANKED_BOT_POINTS, RANKED_FORFEIT, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
 
 const AVATAR = { skin: 2, hair: 3, hairColor: 1, eyes: 0, eyeColor: 1, brows: 0, mouth: 0, beard: 4, glasses: 0, suit: 0 };
@@ -25,6 +25,8 @@ function memoryDb() {
   const friendTimes = new Map<string, number>(); // "a|b" → da quando sono amici (ms)
   const trades = new Map<string, TradeRecord>();
   let tradeSeq = 0;
+  const offers = new Map<string, OfferRecord>();
+  let offerSeq = 0;
   const adViews = new Map<string, { at: number; by: string | null }>(); // video confermati da Google (codice → chi l'ha usato)
   // dati del profilo (nickname, avatar…), codici di recupero e profili del vecchio accesso con Google
   const accounts = new Map<string, AccountRow & { recoveryHash: string | null; legacy: number | null }>();
@@ -220,6 +222,39 @@ function memoryDb() {
       t.status = 'accepted';
       return true;
     },
+    async createOffer(row) {
+      const oid = `o${++offerSeq}`;
+      offers.set(oid, { ...row, id: oid, status: 'open', createdAt: Date.now(), taker: null, got: null });
+      return oid;
+    },
+    async openOffers(since, limit) {
+      return [...offers.values()].filter((o) => o.status === 'open' && o.createdAt >= since).reverse().slice(0, limit).map((o) => structuredClone(o));
+    },
+    async myOffers(since) {
+      return [...offers.values()].filter((o) => (o.owner === id || o.taker === id) && o.createdAt >= since).map((o) => structuredClone(o));
+    },
+    async getOffer(oid) {
+      const o = offers.get(oid);
+      return o ? structuredClone(o) : null;
+    },
+    async closeOffer(oid) {
+      const o = offers.get(oid);
+      if (!o || o.status !== 'open') return false;
+      o.status = 'cancelled';
+      return true;
+    },
+    async playerNames(ids) {
+      return Object.fromEntries(ids.map((x) => [x, { name: names.get(x) ?? null, avatar: null }]));
+    },
+    async completeOffer(oid, got, a, b) {
+      const o = offers.get(oid);
+      if (!o || o.status !== 'open' || o.owner !== a.uid) return false;
+      if (profiles.get(a.uid)?.version !== a.version || profiles.get(b.uid)?.version !== b.version) return false;
+      profiles.set(a.uid, { progress: structuredClone(a.progress), version: a.version + 1 });
+      profiles.set(b.uid, { progress: structuredClone(b.progress), version: b.version + 1 });
+      Object.assign(o, { status: 'done', taker: b.uid, got });
+      return true;
+    },
     async removeFriend(other) {
       friendships.delete(`${id}|${other}`);
       friendships.delete(`${other}|${id}`);
@@ -337,6 +372,7 @@ function memoryDb() {
     friendships,
     friendTimes,
     trades,
+    offers,
     adViews,
     pvps,
     queue,
@@ -1559,6 +1595,96 @@ describe('server: scambi tra amici', () => {
     await call(a, { action: 'trade_propose', friend: 'b', give: Z.id, want: Y.id, date: D });
     await call(a, { action: 'trade_propose', friend: 'b', give: W.id, want: Y.id, date: D });
     await expect(call(a, { action: 'trade_propose', friend: 'b', give: bronze[4].id, want: Y.id, date: D })).rejects.toThrow('trade_pending_max');
+  });
+});
+
+describe('server: bacheca scambi', () => {
+  const D = '2026-10-16';
+  const bronze = ALL_CARDS.filter((c) => c.rarity === 'bronzo' && c.kind === 'team');
+  const silver = ALL_CARDS.filter((c) => c.rarity === 'argento' && c.kind === 'team');
+  const [X, Y, Z, W, V] = bronze;
+  function setup(cards: Record<string, Record<string, number>>) {
+    const db = memoryDb();
+    for (const [uid, owned] of Object.entries(cards)) db.profiles.set(uid, { progress: { ...starterProgress(), owned: { ...owned } }, version: 1 });
+    return db;
+  }
+  const prog = (db: ReturnType<typeof memoryDb>, uid: string) => db.profiles.get(uid)!.progress;
+
+  it('offerta e cessione: chi cede riceve il doppione e 10 crediti, anche senza essere amici', async () => {
+    const db = setup({ a: { [X.id]: 2 }, b: { [Y.id]: 3 } });
+    const { market } = await call(db.as('a', 'Anna'), { action: 'market_offer', give: X.id, wants: [Y.id, Z.id], date: D });
+    expect(market!.offers).toHaveLength(1);
+    expect(market!.offers[0]).toMatchObject({ mine: true, give: X.id, wants: [Y.id, Z.id], status: 'open' });
+    const seen = (await call(db.as('b', 'Bruno'), { action: 'market_list', date: D })).market!;
+    expect(seen.offers[0]).toMatchObject({ mine: false, ownerName: 'Anna', give: X.id, friend: false });
+    const credits = prog(db, 'b').credits;
+    await expect(call(db.as('b'), { action: 'market_fill', offer: seen.offers[0].id, want: W.id, date: D })).rejects.toThrow('trade_bad_card');
+    await expect(call(db.as('b'), { action: 'market_fill', offer: seen.offers[0].id, want: Z.id, date: D })).rejects.toThrow('trade_not_yours');
+    const res = await call(db.as('b'), { action: 'market_fill', offer: seen.offers[0].id, want: Y.id, date: D });
+    expect(res.marketReward).toBe(10);
+    expect(res.progress!.credits).toBe(credits + 10);
+    expect(prog(db, 'b').owned).toMatchObject({ [Y.id]: 2, [X.id]: 1 });
+    expect(prog(db, 'a').owned).toMatchObject({ [X.id]: 1, [Y.id]: 1 });
+    expect(res.market!.fillsToday).toBe(1);
+    // chi offriva vede chi gli ha dato la carta e può aggiungerlo agli amici (e viceversa)
+    const mine = (await call(db.as('a'), { action: 'market_list', date: D })).market!.offers[0];
+    expect(mine).toMatchObject({ status: 'done', taker: 'b', takerName: 'Bruno', got: Y.id, friend: false });
+    await call(db.as('a'), { action: 'friend_add_offer', offer: mine.id });
+    expect(db.friendships.has('a|b')).toBe(true);
+    // conclusa: non si può più accettare
+    await expect(call(db.as('b'), { action: 'market_fill', offer: mine.id, want: Y.id, date: D })).rejects.toThrow('mk_gone');
+  });
+
+  it('regole dell\'offerta: doppione, fino a 3 carte della stessa rarità che non hai, massimo 2 aperte', async () => {
+    const db = setup({ a: { [X.id]: 2, [Y.id]: 2, [Z.id]: 3, [W.id]: 1, [silver[0].id]: 2 } });
+    const a = db.as('a');
+    await expect(call(a, { action: 'market_offer', give: W.id, wants: [V.id], date: D })).rejects.toThrow('trade_not_yours');
+    await expect(call(a, { action: 'market_offer', give: X.id, wants: [silver[1].id], date: D })).rejects.toThrow('trade_rarity');
+    await expect(call(a, { action: 'market_offer', give: X.id, wants: [W.id], date: D })).rejects.toThrow('trade_already_owned');
+    await expect(call(a, { action: 'market_offer', give: X.id, wants: [], date: D })).rejects.toThrow('trade_bad_card');
+    await expect(call(a, { action: 'market_offer', give: X.id, wants: bronze.slice(5, 9).map((c) => c.id), date: D })).rejects.toThrow('trade_bad_card');
+    await call(a, { action: 'market_offer', give: X.id, wants: [V.id], date: D });
+    await expect(call(a, { action: 'market_offer', give: X.id, wants: [V.id], date: D })).rejects.toThrow('mk_same_card');
+    await call(a, { action: 'market_offer', give: Y.id, wants: [V.id], date: D });
+    await expect(call(a, { action: 'market_offer', give: Z.id, wants: [V.id], date: D })).rejects.toThrow('mk_open_max');
+    // ritirata: si libera il posto
+    const first = (await call(a, { action: 'market_list', date: D })).market!.offers.find((o) => o.give === X.id)!;
+    await call(a, { action: 'market_cancel', offer: first.id, date: D });
+    await call(a, { action: 'market_offer', give: Z.id, wants: [V.id], date: D });
+    await expect(call(a, { action: 'market_fill', offer: first.id, want: V.id, date: D })).rejects.toThrow('mk_gone');
+  });
+
+  it('non accetti la tua offerta; dopo 4 ore scade; se chi offre non ha più il doppione si chiude', async () => {
+    const db = setup({ a: { [X.id]: 2 }, b: { [Y.id]: 2 } });
+    await call(db.as('a'), { action: 'market_offer', give: X.id, wants: [Y.id], date: D });
+    const [o] = [...db.offers.values()];
+    await expect(call(db.as('a'), { action: 'market_fill', offer: o.id, want: Y.id, date: D })).rejects.toThrow('mk_own');
+    // chi offre ha usato il doppione in altro modo
+    db.profiles.get('a')!.progress.owned[X.id] = 1;
+    await expect(call(db.as('b'), { action: 'market_fill', offer: o.id, want: Y.id, date: D })).rejects.toThrow('mk_gone');
+    expect(o.status).toBe('cancelled');
+    db.profiles.get('a')!.progress.owned[X.id] = 2;
+    await call(db.as('a'), { action: 'market_offer', give: X.id, wants: [Y.id], date: D });
+    const o2 = [...db.offers.values()].find((x) => x.status === 'open')!;
+    o2.createdAt -= 4 * 3_600_000 + 1;
+    expect((await call(db.as('b'), { action: 'market_list', date: D })).market!.offers).toEqual([]);
+    await expect(call(db.as('b'), { action: 'market_fill', offer: o2.id, want: Y.id, date: D })).rejects.toThrow('mk_gone');
+  });
+
+  it('massimo 5 carte cedute al giorno in bacheca', async () => {
+    const owners = Object.fromEntries(bronze.slice(0, 6).map((c, i) => [`o${i}`, { [c.id]: 2 }]));
+    const db = setup({ ...owners, b: { [V.id]: 2, [W.id]: 2, [silver[0].id]: 0 } });
+    const want = bronze[10];
+    db.profiles.get('b')!.progress.owned = { [want.id]: 20 };
+    for (let i = 0; i < 6; i++) await call(db.as(`o${i}`), { action: 'market_offer', give: bronze[i].id, wants: [want.id], date: D });
+    const list = (await call(db.as('b'), { action: 'market_list', date: D })).market!.offers;
+    expect(list).toHaveLength(6);
+    // la stessa carta si cede al massimo 2 volte: per il test se ne azzera il conteggio
+    for (let i = 0; i < 5; i++) {
+      await call(db.as('b'), { action: 'market_fill', offer: list[i].id, want: want.id, date: D });
+      db.profiles.get('b')!.progress.trade!.given = {};
+    }
+    await expect(call(db.as('b'), { action: 'market_fill', offer: list[5].id, want: want.id, date: D })).rejects.toThrow('mk_daily_limit');
   });
 });
 

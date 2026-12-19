@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { ChevronRight, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react';
 import { useI18n, type TFn, type TKey } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
@@ -294,14 +294,16 @@ export function InviteFriend({ compact = false }: { compact?: boolean }) {
   );
 }
 
-// Sezione Ranked: due schede, il campionato (gara classificata) e gli amici (sfide e inviti)
-export function SocialTabs({ value, onChange }: { value: 'league' | 'friends'; onChange: (v: 'league' | 'friends') => void }) {
+// Sezione Ranked: tre schede, il campionato (gara classificata), gli amici (sfide e inviti) e la bacheca scambi
+type SocialTab = 'league' | 'friends' | 'market';
+export function SocialTabs({ value, onChange }: { value: SocialTab; onChange: (v: SocialTab) => void }) {
   const { t } = useI18n();
   return (
     <div className="social-tabs" role="tablist">
-      {(['league', 'friends'] as const).map((v) => (
+      {(['league', 'friends', 'market'] as const).map((v) => (
         <button key={v} role="tab" aria-selected={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
-          {v === 'league' ? <Trophy size={16} /> : <Users size={16} />} {t(v === 'league' ? 'soc_league' : 'soc_friends')}
+          {v === 'league' ? <Trophy size={16} /> : v === 'friends' ? <Users size={16} /> : <ArrowLeftRight size={16} />}{' '}
+          {t(v === 'league' ? 'soc_league' : v === 'friends' ? 'soc_friends' : 'soc_market')}
         </button>
       ))}
     </div>

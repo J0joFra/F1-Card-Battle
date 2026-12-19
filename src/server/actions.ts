@@ -39,7 +39,7 @@ import {
 } from '../game/profile';
 
 export * from './types';
-import { handleTrade } from './trade';
+import { handleMarket, handleTrade } from './trade';
 import { claimLogin } from '../game/loginReward';
 import { AD_NONCE, adStatus, claimAd, claimMatchBonus, matchBonusExtra, matchBonusFor } from '../game/adReward';
 export { GameError, type Ctx } from './common';
@@ -163,6 +163,8 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
   if (pvp) return pvp;
   const trade = await handleTrade(req, store, ctx);
   if (trade) return trade;
+  const mk = await handleMarket(req, store, ctx);
+  if (mk) return mk;
   switch (req.action) {
     case 'sync': {
       const row = await store.getProfile();

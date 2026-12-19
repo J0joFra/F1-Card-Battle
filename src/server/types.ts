@@ -70,7 +70,13 @@ export type GameRequest =
   | { action: 'trade_list' }
   | { action: 'trade_accept'; trade: string; date: string }
   | { action: 'trade_decline'; trade: string }
-  | { action: 'trade_cancel'; trade: string };
+  | { action: 'trade_cancel'; trade: string }
+  // bacheca scambi (con tutti)
+  | { action: 'market_list'; date: string }
+  | { action: 'market_offer'; give: string; wants: string[]; date: string }
+  | { action: 'market_cancel'; offer: string; date: string }
+  | { action: 'market_fill'; offer: string; want: string; date: string }
+  | { action: 'friend_add_offer'; offer: string };
 
 export type PvpStatus = 'waiting' | 'playing' | 'finished' | 'cancelled';
 export type Outcome = Exclude<MatchOutcome, null>;
@@ -146,6 +152,40 @@ export interface TradeView {
   give: string;
   want: string;
   expiresAt: number;
+}
+
+// offerta della bacheca: owner cede `give` a chi gli dà una delle carte `wants`
+export interface OfferRecord {
+  id: string;
+  owner: string;
+  give: string;
+  wants: string[];
+  status: 'open' | 'done' | 'cancelled';
+  createdAt: number;
+  taker: string | null; // chi ha ceduto la carta (offerta conclusa)
+  got: string | null; // la carta ceduta
+}
+
+// offerta vista in bacheca
+export interface MarketOffer {
+  id: string;
+  mine: boolean; // offerta tua
+  owner: string;
+  ownerName: string | null;
+  avatar?: Avatar | null;
+  give: string;
+  wants: string[];
+  expiresAt: number;
+  status: 'open' | 'done';
+  taker?: string | null; // offerta conclusa: chi ha ceduto (o tu, se l'hai fatto tu)
+  takerName?: string | null;
+  got?: string | null;
+  friend?: boolean; // l'altro giocatore è già tuo amico
+}
+
+export interface MarketInfo {
+  offers: MarketOffer[]; // le tue (aperte e concluse di recente), poi quelle aperte degli altri
+  fillsToday: number; // carte cedute oggi da te in bacheca
 }
 
 export interface TradeOptions {
@@ -242,6 +282,8 @@ export interface GameResponse {
   referrals?: number; // amici che si sono iscritti con il tuo codice
   trades?: TradeView[]; // scambi in attesa (ricevuti e proposti)
   tradeOptions?: TradeOptions;
+  market?: MarketInfo; // bacheca scambi
+  marketReward?: number; // crediti presi cedendo una carta in bacheca
 }
 
 // dati del profilo salvati accanto alla progressione
@@ -353,6 +395,22 @@ export interface Store {
   // proposta come accettata (se era ancora in attesa); false se qualcosa è cambiato e non è stato salvato nulla
   completeTrade(
     id: string,
+    a: { uid: string; progress: Progress; version: number },
+    b: { uid: string; progress: Progress; version: number },
+  ): Promise<boolean>;
+  // bacheca scambi: nuova offerta, offerte aperte di tutti create da `since`, le mie (offerte o accettate da me)
+  // create da `since`, un'offerta, ritiro (solo se aperta), nomi e avatar dei giocatori
+  createOffer(row: { owner: string; give: string; wants: string[] }): Promise<string>;
+  openOffers(since: number, limit: number): Promise<OfferRecord[]>;
+  myOffers(since: number): Promise<OfferRecord[]>;
+  getOffer(id: string): Promise<OfferRecord | null>;
+  closeOffer(id: string): Promise<boolean>;
+  playerNames(ids: string[]): Promise<Record<string, { name: string | null; avatar: Avatar | null }>>;
+  // conclude l'offerta: salva i due profili (se nessuno li ha cambiati) e la segna come conclusa da b con la
+  // carta `got` (se era ancora aperta); false se qualcosa è cambiato e non è stato salvato nulla
+  completeOffer(
+    id: string,
+    got: string,
     a: { uid: string; progress: Progress; version: number },
     b: { uid: string; progress: Progress; version: number },
   ): Promise<boolean>;

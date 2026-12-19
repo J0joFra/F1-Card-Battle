@@ -1,7 +1,14 @@
 import { CARD_BY_ID } from '../game/cards';
 import { normalizeProgress } from '../game/collection';
 import {
+  applyFill,
   applyTrade,
+  fillProblem,
+  MARKET_OPEN_MAX,
+  MARKET_REWARD,
+  MARKET_TTL_MS,
+  marketFillsToday,
+  offerProblem,
   TRADE_FRIEND_MS,
   TRADE_PENDING_MAX,
   TRADE_TTL_MS,
@@ -11,7 +18,7 @@ import {
 } from '../game/trade';
 import type { Card, Rarity } from '../types';
 import { cardOrThrow, checkDate, GameError, myProgress, nowOf, type Ctx } from './common';
-import type { GameRequest, GameResponse, Store, TradeRecord, TradeView } from './types';
+import type { GameRequest, GameResponse, MarketInfo, MarketOffer, OfferRecord, Store, TradeRecord, TradeView } from './types';
 
 /*
  * Scambi tra amici (regole in game/trade.ts). Il server controlla tutto due volte: quando la proposta
@@ -71,6 +78,134 @@ async function loadTrade(store: Store, id: unknown, now: number): Promise<TradeR
   const t = await store.getTrade(id);
   if (!t || t.status !== 'pending' || now - t.createdAt >= TRADE_TTL_MS) throw new GameError('no_trade', 404);
   return t;
+}
+
+// bacheca: le offerte recenti che ti riguardano restano visibili un giorno (per vedere chi ti ha dato la carta)
+const MARKET_MINE_MS = 24 * 3_600_000;
+const MARKET_LIST_MAX = 60;
+
+async function market(store: Store, now: number, date: string): Promise<MarketInfo> {
+  const me = store.me.id;
+  const alive = (o: OfferRecord) => o.status === 'open' && now - o.createdAt < MARKET_TTL_MS;
+  const mine = (await store.myOffers(now - MARKET_MINE_MS)).filter((o) => alive(o) || o.status === 'done');
+  const others = (await store.openOffers(now - MARKET_TTL_MS, MARKET_LIST_MAX)).filter((o) => o.owner !== me && alive(o));
+  const ids = [...new Set([...mine, ...others].flatMap((o) => [o.owner, o.taker]).filter((x): x is string => !!x && x !== me))];
+  const names = ids.length ? await store.playerNames(ids) : {};
+  const friends = new Set((await store.listFriends()).map((f) => f.id));
+  const view = (o: OfferRecord): MarketOffer => {
+    const other = o.owner === me ? o.taker : o.owner;
+    return {
+      id: o.id,
+      mine: o.owner === me,
+      owner: o.owner,
+      ownerName: o.owner === me ? store.me.name : (names[o.owner]?.name ?? null),
+      avatar: o.owner === me ? null : (names[o.owner]?.avatar ?? null),
+      give: o.give,
+      wants: o.wants,
+      expiresAt: o.createdAt + MARKET_TTL_MS,
+      status: o.status === 'done' ? 'done' : 'open',
+      ...(o.status === 'done' ? { taker: o.taker, takerName: o.taker && o.taker !== me ? (names[o.taker]?.name ?? null) : store.me.name, got: o.got } : {}),
+      ...(other ? { friend: friends.has(other) } : {}),
+    };
+  };
+  const byNew = (a: OfferRecord, b: OfferRecord) => b.createdAt - a.createdAt;
+  const progress = await myProgress(store);
+  return {
+    offers: [...mine.sort(byNew), ...others.sort(byNew)].map(view),
+    fillsToday: marketFillsToday(progress, date),
+  };
+}
+
+async function loadOffer(store: Store, id: unknown, now: number): Promise<OfferRecord> {
+  if (typeof id !== 'string' || !ID.test(id)) throw new GameError('mk_gone', 404);
+  const o = await store.getOffer(id);
+  if (!o || o.status !== 'open' || now - o.createdAt >= MARKET_TTL_MS) throw new GameError('mk_gone', 404);
+  return o;
+}
+
+export async function handleMarket(req: GameRequest, store: Store, ctx: Ctx): Promise<GameResponse | null> {
+  const now = nowOf(ctx);
+  const me = store.me.id;
+  switch (req.action) {
+    case 'market_list':
+      checkDate(req.date, ctx.today);
+      return { market: await market(store, now, req.date) };
+
+    case 'market_offer': {
+      checkDate(req.date, ctx.today);
+      const give = cardOrThrow(req.give);
+      if (!Array.isArray(req.wants)) throw new GameError('trade_bad_card');
+      const wants = req.wants.slice(0, 4).map((id) => cardOrThrow(id));
+      const open = (await store.myOffers(now - MARKET_TTL_MS)).filter((o) => o.owner === me && o.status === 'open' && now - o.createdAt < MARKET_TTL_MS);
+      if (open.some((o) => o.give === give.id)) throw new GameError('mk_same_card');
+      if (open.length >= MARKET_OPEN_MAX) throw new GameError('mk_open_max');
+      const problem = offerProblem(await myProgress(store), give, wants);
+      if (problem) throw new GameError(problem);
+      await store.createOffer({ owner: me, give: give.id, wants: wants.map((c) => c.id) });
+      return { market: await market(store, now, req.date) };
+    }
+
+    case 'market_cancel': {
+      checkDate(req.date, ctx.today);
+      const o = await loadOffer(store, req.offer, now);
+      if (o.owner !== me) throw new GameError('mk_gone', 404);
+      await store.closeOffer(o.id);
+      return { market: await market(store, now, req.date) };
+    }
+
+    case 'market_fill': {
+      checkDate(req.date, ctx.today);
+      const o = await loadOffer(store, req.offer, now);
+      if (o.owner === me) throw new GameError('mk_own');
+      if (typeof req.want !== 'string' || !o.wants.includes(req.want)) throw new GameError('trade_bad_card');
+      const give = CARD_BY_ID.get(o.give);
+      const want = CARD_BY_ID.get(req.want);
+      if (!give || !want) {
+        await store.closeOffer(o.id);
+        throw new GameError('mk_gone', 404);
+      }
+      for (let i = 0; i < MAX_RETRIES; i++) {
+        const owner = await profileOf(store, o.owner);
+        const taker = await profileOf(store, me);
+        const problem = fillProblem(owner.progress, taker.progress, give, want, req.date);
+        if (problem) {
+          if (problem === 'mk_gone') await store.closeOffer(o.id); // chi offriva non ha più il doppione
+          throw new GameError(problem, problem === 'mk_gone' ? 404 : 400);
+        }
+        const done = applyFill(owner.progress, taker.progress, give, want, req.date, now);
+        const saved = await store.completeOffer(
+          o.id,
+          want.id,
+          { uid: o.owner, progress: done.owner.progress, version: owner.version },
+          { uid: me, progress: done.taker.progress, version: taker.version },
+        );
+        if (saved)
+          return {
+            progress: done.taker.progress,
+            unlockedCareers: done.taker.unlockedCareers.map((c) => c.id),
+            marketReward: MARKET_REWARD,
+            market: await market(store, now, req.date),
+          };
+        // un profilo è cambiato nel frattempo (o l'offerta non è più aperta): si ricontrolla
+        await loadOffer(store, o.id, now);
+      }
+      throw new GameError('busy', 409);
+    }
+
+    case 'friend_add_offer': {
+      // dalla bacheca si può aggiungere chi ha messo un'offerta, o chi ha concluso la tua
+      if (typeof req.offer !== 'string' || !ID.test(req.offer)) throw new GameError('mk_gone', 404);
+      const o = await store.getOffer(req.offer);
+      if (!o || o.status === 'cancelled' || now - o.createdAt >= MARKET_MINE_MS) throw new GameError('mk_gone', 404);
+      const other = o.owner === me ? o.taker : o.status === 'open' || o.taker === me ? o.owner : null;
+      if (!other || other === me) throw new GameError('mk_gone', 404);
+      await store.addFriend(other);
+      return {};
+    }
+
+    default:
+      return null;
+  }
 }
 
 export async function handleTrade(req: GameRequest, store: Store, ctx: Ctx): Promise<GameResponse | null> {

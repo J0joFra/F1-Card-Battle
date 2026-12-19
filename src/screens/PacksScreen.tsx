@@ -61,6 +61,7 @@ export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onU
   const [revealed, setRevealed] = useState<boolean[]>([]);
   const [tearing, setTearing] = useState<null | 'mine' | BuyNowKind>(null);
   const [clock, setClock] = useState(untilMidnight);
+  const heroRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const id = setInterval(() => setClock(untilMidnight()), 30_000);
     return () => clearInterval(id);
@@ -80,6 +81,8 @@ export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onU
     if (tearing) return;
     const { price } = PACK_TYPES[kind];
     if (!(await askConfirm(t('shop_confirm', { name: packName(kind) }), { confirmLabel: `${coin()} ${price}` }))) return;
+    // i tuoi pacchetti stanno sotto le card del giorno: si scorre lì (pacchetto da aprire o strappo)
+    heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (kind === 'classic') return onBuyPack();
     sfx('pack');
     haptic('medium');
@@ -197,44 +200,6 @@ export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onU
       <LoginRewardPanel progress={progress} today={today} onClaim={onClaimLogin} />
       {ads && <AdRewardPanel progress={progress} today={today} {...ads} />}
 
-      {/* i tuoi pacchetti (vinti o comprati): il pacchetto sotto i riflettori, a fianco il conteggio e "Apri" */}
-      <div className={`pack-hero shop-hero ${progress.packs > 0 ? 'has' : ''}`}>
-        <span className="sh-spot" aria-hidden />
-        <span className="sh-sparks" aria-hidden>
-          {Array.from({ length: 8 }, (_, i) => (
-            <i key={i} style={{ '--i': i } as CSSProperties} />
-          ))}
-        </span>
-        <button
-          className={`pack pack-${heroKind} ${progress.packs > 0 ? 'ready' : ''} ${tearing ? 'tearing' : ''}`}
-          style={heroKind === 'team' ? ({ '--team': teamColor(team.id) } as CSSProperties) : undefined}
-          onClick={open}
-          disabled={progress.packs === 0 && !tearing}
-        >
-          <span>F1</span>
-          <small>{packName(heroKind)}</small>
-          {progress.packs > 0 && !tearing && <span className="badge">{progress.packs}</span>}
-        </button>
-        <div className="sh-side">
-          <small>{t('shop_yourPacks')}</small>
-          <b className="sh-count">{progress.packs}</b>
-          {progress.packs > 0 ? (
-            <button className="btn primary big block" onClick={open} disabled={!!tearing}>
-              {t('p_open')}
-            </button>
-          ) : (
-            <>
-              <div className="bar small">
-                <div style={{ width: `${(progress.winsTowardPack / WINS_PER_PACK) * 100}%` }} />
-              </div>
-              <small className="sh-next">
-                🏆 {t('home_winsOf', { a: progress.winsTowardPack, b: WINS_PER_PACK })}
-              </small>
-            </>
-          )}
-        </div>
-      </div>
-      {progress.jolly > 0 && <JollyPicker progress={progress} onPick={onUseJolly} />}
 
       {/* tre tipi di pacchetto */}
       <h3 className="shop-title">
@@ -299,6 +264,44 @@ export function PacksScreen({ progress, today, onOpen, onBuyPack, onBuyCard, onU
           })}
         </div>
       )}
+      {/* i tuoi pacchetti (vinti o comprati): il pacchetto sotto i riflettori, a fianco il conteggio e "Apri" */}
+      <div ref={heroRef} className={`pack-hero shop-hero ${progress.packs > 0 ? 'has' : ''}`}>
+        <span className="sh-spot" aria-hidden />
+        <span className="sh-sparks" aria-hidden>
+          {Array.from({ length: 8 }, (_, i) => (
+            <i key={i} style={{ '--i': i } as CSSProperties} />
+          ))}
+        </span>
+        <button
+          className={`pack pack-${heroKind} ${progress.packs > 0 ? 'ready' : ''} ${tearing ? 'tearing' : ''}`}
+          style={heroKind === 'team' ? ({ '--team': teamColor(team.id) } as CSSProperties) : undefined}
+          onClick={open}
+          disabled={progress.packs === 0 && !tearing}
+        >
+          <span>F1</span>
+          <small>{packName(heroKind)}</small>
+          {progress.packs > 0 && !tearing && <span className="badge">{progress.packs}</span>}
+        </button>
+        <div className="sh-side">
+          <small>{t('shop_yourPacks')}</small>
+          <b className="sh-count">{progress.packs}</b>
+          {progress.packs > 0 ? (
+            <button className="btn primary big block" onClick={open} disabled={!!tearing}>
+              {t('p_open')}
+            </button>
+          ) : (
+            <>
+              <div className="bar small">
+                <div style={{ width: `${(progress.winsTowardPack / WINS_PER_PACK) * 100}%` }} />
+              </div>
+              <small className="sh-next">
+                🏆 {t('home_winsOf', { a: progress.winsTowardPack, b: WINS_PER_PACK })}
+              </small>
+            </>
+          )}
+        </div>
+      </div>
+      {progress.jolly > 0 && <JollyPicker progress={progress} onPick={onUseJolly} />}
       {/* jolly di gara: sempre in vendita, al massimo BOOST_MAX per tipo */}
       <h3 className="shop-title rj-anchor" ref={jollyRef}>
         <span>⚡ {t('rj_title')}</span>

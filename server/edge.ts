@@ -2,7 +2,7 @@
 // Questo file viene impacchettato con la logica di gioco in supabase/functions/game/index.js
 // da `npm run build:server` (vedi scripts/build-edge.mjs).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { GameError, handle, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type SupportAnswers, type TradeRecord } from '../src/server/actions';
+import { GameError, handle, type GameRequest, type MatchRecord, type PvpRecord, type OfferRecord, type QueueRow, type Store, type SupportAnswers, type TradeRecord } from '../src/server/actions';
 import type { Progress } from '../src/game/collection';
 import { usernameOf, type Avatar } from '../src/game/profile';
 
@@ -90,6 +90,19 @@ const tradeOf = (r: TradeRow): TradeRecord => ({
   want: r.want,
   status: r.status,
   createdAt: Date.parse(r.created_at),
+});
+
+type OfferRow = { id: string; owner: string; give: string; wants: string[]; status: OfferRecord['status']; created_at: string; taker: string | null; got: string | null };
+const OFFER_COLS = 'id, owner, give, wants, status, created_at, taker, got';
+const offerOf = (r: OfferRow): OfferRecord => ({
+  id: r.id,
+  owner: r.owner,
+  give: r.give,
+  wants: r.wants ?? [],
+  status: r.status,
+  createdAt: Date.parse(r.created_at),
+  taker: r.taker,
+  got: r.got,
 });
 
 function storeFor(userId: string, device: string, displayName: string | null): Store {
@@ -530,6 +543,70 @@ function storeFor(userId: string, device: string, displayName: string | null): S
     async completeTrade(id, a, b) {
       const { data, error } = await admin.rpc('trade_complete', {
         p_trade: id,
+        a: a.uid,
+        a_progress: a.progress,
+        a_version: a.version,
+        b: b.uid,
+        b_progress: b.progress,
+        b_version: b.version,
+      });
+      if (error) throw error;
+      return data === true;
+    },
+    async createOffer(row) {
+      const { data, error } = await admin.from('trade_offers').insert({ owner: row.owner, give: row.give, wants: row.wants }).select('id').single();
+      if (error) throw error;
+      return data.id as string;
+    },
+    async openOffers(since, limit) {
+      const { data, error } = await admin
+        .from('trade_offers')
+        .select(OFFER_COLS)
+        .eq('status', 'open')
+        .gte('created_at', new Date(since).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return ((data ?? []) as OfferRow[]).map(offerOf);
+    },
+    async myOffers(since) {
+      const { data, error } = await admin
+        .from('trade_offers')
+        .select(OFFER_COLS)
+        .or(`owner.eq.${userId},taker.eq.${userId}`)
+        .gte('created_at', new Date(since).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return ((data ?? []) as OfferRow[]).map(offerOf);
+    },
+    async getOffer(id) {
+      const { data, error } = await admin.from('trade_offers').select(OFFER_COLS).eq('id', id).maybeSingle();
+      if (error?.code === '22P02') return null; // id non valido
+      if (error) throw error;
+      return data ? offerOf(data as OfferRow) : null;
+    },
+    async closeOffer(id) {
+      const { data, error } = await admin
+        .from('trade_offers')
+        .update({ status: 'cancelled', resolved_at: new Date().toISOString() })
+        .eq('id', id)
+        .eq('status', 'open')
+        .select('id');
+      if (error) throw error;
+      return (data?.length ?? 0) > 0;
+    },
+    async playerNames(ids) {
+      const { data, error } = await admin.from('profiles').select('id, display_name, avatar').in('id', ids);
+      if (error) throw error;
+      const out: Record<string, { name: string | null; avatar: Avatar | null }> = {};
+      for (const p of (data ?? []) as { id: string; display_name: string | null; avatar: Avatar | null }[]) out[p.id] = { name: p.display_name, avatar: p.avatar };
+      return out;
+    },
+    async completeOffer(id, got, a, b) {
+      const { data, error } = await admin.rpc('offer_complete', {
+        p_offer: id,
+        p_got: got,
         a: a.uid,
         a_progress: a.progress,
         a_version: a.version,

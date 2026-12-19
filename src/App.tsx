@@ -115,6 +115,9 @@ const CollectionScreen = lazy(() =>
     default: m.CollectionScreen,
   }))
 );
+const MarketScreen = lazy(() =>
+  import("./screens/MarketScreen").then((m) => ({ default: m.MarketScreen }))
+);
 const FriendScreen = lazy(() =>
   import("./screens/FriendScreen").then((m) => ({ default: m.FriendScreen }))
 );
@@ -144,6 +147,7 @@ type Screen =
   | "collection"
   | "packs"
   | "friend"
+  | "market"
   | "ranked";
 
 const MODE_KEY = "f1-card-battle:mode";
@@ -1218,8 +1222,8 @@ export default function App() {
   // sezione Ranked: schede Campionato / Amici
   const socialTabs = (
     <SocialTabs
-      value={screen === "friend" ? "friends" : "league"}
-      onChange={(v) => go(v === "friends" ? "friend" : "ranked")}
+      value={screen === "friend" ? "friends" : screen === "market" ? "market" : "league"}
+      onChange={(v) => go(v === "friends" ? "friend" : v === "market" ? "market" : "ranked")}
     />
   );
 
@@ -1233,7 +1237,7 @@ export default function App() {
     screen === "builder" ||
     screen === "ranked"
       ? screen
-      : screen === "friend"
+      : screen === "friend" || screen === "market"
       ? "ranked"
       : screen === "pick"
       ? "home"
@@ -1307,7 +1311,7 @@ export default function App() {
               }
               onDaily={() => play(true)}
               onFriend={() => go("friend")}
-              onRanked={startRanked}
+              onRanked={() => go("ranked")}
               onLeagues={() => go("ranked")}
               rankedBusy={starting || !!queue}
               onClaim={claim}
@@ -1437,6 +1441,16 @@ export default function App() {
               tabs={socialTabs}
               today={today}
               call={server}
+            />
+          )}
+          {screen === "market" && (
+            <MarketScreen
+              account={account}
+              progress={progress}
+              today={today}
+              tabs={socialTabs}
+              call={server}
+              onProfile={() => setProfileEditor({ mode: "create" })}
             />
           )}
           {screen === "packs" && (
