@@ -1,4 +1,5 @@
 import type { TradeState } from './trade';
+import type { NewsState } from './news';
 import type { LoginState } from './loginReward';
 import type { AdState, MatchBonus } from './adReward';
 import type { Card, Rarity } from '../types';
@@ -81,6 +82,7 @@ export interface Progress {
   ranked?: { points: number; best: number }; // gara classificata: punti campionato e campionato più alto raggiunto
   referrals?: number; // amici portati con il codice invito (premiati)
   trade?: TradeState; // scambi tra amici: carte cedute e scambi di oggi
+  news?: NewsState; // popup Novità visto ed evento inviti
   login?: LoginState; // premio giornaliero: ultimo giorno ritirato e giorno della serie
   ads?: AdState; // video con premio guardati oggi
   matchBonus?: MatchBonus; // monete dell'ultima gara, moltiplicabili con un video (vedi adReward.ts)

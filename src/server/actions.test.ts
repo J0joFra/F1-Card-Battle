@@ -9,6 +9,7 @@ import { hashRecoveryCode, usernameOf } from '../game/profile';
 import { FIRST_WIN_CREDITS, MATCH_CREDITS, PACK_PRICE } from '../game/collection';
 import { CLASSIC, fillDeck } from '../game/deckRules';
 import { PVP_REVEAL_MS, PVP_TURN_MS, handle, type AccountRow, type Ctx, type GameRequest, type MatchRecord, type PvpRecord, type QueueRow, type Store, type TradeRecord, type SupportRequestRow, type OfferRecord } from './actions';
+import { EVENT_CREDITS, EVENT_PACKS, NEWS_ID } from '../game/news';
 import { BOT_AFTER_MS, LEAGUE_MAX_ORO, RANKED_BOT_POINTS, RANKED_FORFEIT, firstLeader, LEAGUES, MAX_REFERRALS, PROMOTION_REWARD, RANKED_POINTS, REFERRAL_PACKS, applyRanked, leagueOf } from '../game/ranked';
 
 const AVATAR = { skin: 2, hair: 3, hairColor: 1, eyes: 0, eyeColor: 1, brows: 0, mouth: 0, beard: 4, glasses: 0, suit: 0 };
@@ -363,6 +364,9 @@ function memoryDb() {
     async findByInviteCode(code) {
       return [...inviteCodes].find(([, c]) => c === code)?.[0] ?? null;
     },
+    async invitedByOf(uid) {
+      return invitedBy.get(uid) ?? null;
+    },
     async setInvitedBy(inviter) {
       if (invitedBy.has(id)) return false;
       invitedBy.set(id, inviter);
@@ -387,6 +391,7 @@ function memoryDb() {
     adViews,
     pvps,
     queue,
+    invitedBy,
     simulateConflicts(n: number) {
       conflictsToSimulate = n;
     },
@@ -841,6 +846,36 @@ describe('server: sfida tra amici (al meglio di 3)', () => {
     expect(rb.rewards!.credits).toBe(expected[rb.pvp!.seriesOutcome!] + bonus(rb));
     const pa = t.db.profiles.get('anna')!.progress;
     expect(pa.wins + pa.losses + pa.draws).toBe(1); // la serie conta come una partita
+  });
+
+  it('evento inviti: dopo il popup Novità, una serie finita con un amico invitato vale 50 crediti e 2 pacchetti', async () => {
+    const play = async (t: Awaited<ReturnType<typeof startPvp>>) => {
+      for (let game = 0; ; game++) {
+        await playGame(t, game);
+        if ((await handle({ action: 'pvp_state', match: t.id }, t.anna, t.c)).pvp!.status === 'finished') break;
+      }
+      return (await handle({ action: 'pvp_state', match: t.id }, t.anna, t.c)).rewards!;
+    };
+    // senza popup visto: niente premio anche se Bruno è stato invitato da Anna
+    const t1 = await startPvp();
+    t1.db.invitedBy.set('bruno', 'anna');
+    expect((await play(t1)).invite).toBeUndefined();
+    // popup visto: l'evento parte, la serie con l'invitato vale il premio (una volta sola per amico)
+    const t = await startPvp();
+    t.db.invitedBy.set('bruno', 'anna');
+    const seen = await handle({ action: 'news_seen', id: NEWS_ID }, t.anna, t.c);
+    expect(seen.progress!.news).toMatchObject({ seen: NEWS_ID, event: { until: expect.any(Number), got: [] } });
+    const before = t.db.profiles.get('anna')!.progress;
+    const r = await play(t);
+    expect(r.invite).toEqual({ credits: EVENT_CREDITS, packs: EVENT_PACKS });
+    const after = t.db.profiles.get('anna')!.progress;
+    expect(after.packs - before.packs).toBeGreaterThanOrEqual(EVENT_PACKS);
+    expect(after.news!.event!.got).toEqual(['bruno']);
+    // Bruno non ha invitato Anna: a lui niente premio dell'evento
+    expect((await handle({ action: 'pvp_state', match: t.id }, t.bruno, t.c)).rewards!.invite).toBeUndefined();
+    // rivedere il popup non fa ripartire l'evento
+    await handle({ action: 'news_seen', id: NEWS_ID }, t.anna, t.c);
+    expect(t.db.profiles.get('anna')!.progress.news!.event!.until).toBe(after.news!.event!.until);
   });
 
   it('Strategica anche tra amici: mano di 3 carte; allo scadere del tempo il server gioca per chi non ha scelto', async () => {

@@ -459,6 +459,11 @@ export function MatchScreen({
           {rewards && (
             <div className="over-rewards">
               <div className="over-chips">
+                {rewards.invite && (
+                  <span className="reward-pill reward-invite">
+                    🎁 {tr('nw_eventGot', { c: rewards.invite.credits, p: rewards.invite.packs })}
+                  </span>
+                )}
                 {rewards.credits - (rewards.firstWin ? FIRST_WIN_CREDITS : 0) > 0 && (
                   <span className="reward-pill">{coin()} +{rewards.credits - (rewards.firstWin ? FIRST_WIN_CREDITS : 0)}</span>
                 )}

@@ -2582,3 +2582,25 @@ button.rank-plate:active { transform: scale(.97); }
 .ps-best .card { width: 150px; zoom: 0.62; justify-self: center; }
 .ps-id .dev-tag.full { justify-self: start; }
 .ps-stat b { font-size: clamp(15px, 5vw, 19px); }
+
+/* popup Novità (1.000 download) ed evento inviti */
+.news-backdrop { z-index: 60; }
+.modal.news { max-width: 380px; justify-items: stretch; gap: 12px; padding: 18px 16px 14px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.news-x { position: absolute; top: 10px; right: 10px; }
+.news-hero { display: grid; justify-items: center; gap: 6px; text-align: center; padding-top: 4px; }
+.news-1k { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 24px; font-weight: 900; color: #3a2400; background: linear-gradient(135deg, #fff3b0, #e8b931 40%, #b7841a 70%, #ffe27a); box-shadow: 0 4px 16px rgba(183, 132, 26, .45); }
+.news-hero h2 { margin: 0; font-size: 20px; line-height: 1.2; padding: 0 18px; }
+.news-hero p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.news-event { display: grid; gap: 6px; padding: 12px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
+.news-event b { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.news-event b svg { color: var(--accent); }
+.news-event p { margin: 0; font-size: 13.5px; line-height: 1.4; }
+.news-event .invite-friend.compact p { display: none; }
+.news-list { display: grid; gap: 6px; }
+.news-list b { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }
+.news-list ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.news-list li { font-size: 13.5px; line-height: 1.4; }
+.news-foot { margin: 0; text-align: center; }
+.news-banner { margin: 0; display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; font-weight: 900; font-size: 14px; border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.news-banner small { font-weight: 700; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.reward-invite { background: linear-gradient(135deg, #7c5cff, #19b6d2); color: #fff; }

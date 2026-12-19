@@ -155,6 +155,7 @@ export interface MatchRewards {
   credits: number; // crediti della partita (prima vittoria del giorno compresa, sfida del giorno esclusa)
   firstWin?: boolean; // premio "prima vittoria del giorno"
   ranked?: RankedResult; // gara classificata: punti, campionato, promozione
+  invite?: { credits: number; packs: number }; // evento inviti: sfida finita con un amico invitato da te
 }
 
 export interface MatchEndOptions {
