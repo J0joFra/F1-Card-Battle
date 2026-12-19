@@ -6,6 +6,7 @@ import { ApiError, callGame } from '../lib/api';
 import { playGamesAvailable, playGamesCode, playGamesCodeOrError } from '../lib/playGames';
 import { resetSentAchievements } from '../lib/achievements';
 import { isUntouched, type Progress } from '../game/collection';
+import type { PlayerTagId } from '../server/types';
 import { normalizeRecoveryCode, usernameOf, type Avatar, type PlayerProfile } from '../game/profile';
 
 const formatCode = (raw: string) => {
@@ -79,6 +80,7 @@ export interface Account {
   // amministratore: può dare un nuovo codice a chi l'ha dimenticato
   admin: boolean;
   dev: boolean; // account dello sviluppatore del gioco (etichetta sul profilo)
+  tag: PlayerTagId | null; // etichetta speciale data dallo sviluppatore
   rank: number | null; // posizione nella top 100 Ranked (null = fuori), in tempo reale
   setRank: (rank: number | null) => void; // aggiornata dalla classifica appena letta
   adminResetCode: (username: string) => Promise<{ code?: string; target?: string; error?: string }>;
@@ -110,6 +112,7 @@ export function useAccount(
   const [playGamesSignIns, setPlayGamesSignIns] = useState(0);
   const [admin, setAdmin] = useState(false);
   const [dev, setDev] = useState(false);
+  const [tag, setTag] = useState<PlayerTagId | null>(null);
   const [rank, setRank] = useState<number | null>(null); // posizione nella top 100 Ranked di oggi
   const playGamesTried = useRef(false);
   const [saved, setSaved] = useState<{ account: string; code: string } | null>(() => {
@@ -171,6 +174,7 @@ export function useAccount(
         setAccountId(res.account ?? userId);
         setAdmin(!!res.admin);
         setDev(!!res.dev);
+        setTag(res.tag ?? null);
         setRank(res.rank ?? null);
         setStatus('saved');
       })
@@ -359,6 +363,7 @@ export function useAccount(
     playGamesSignIns,
     admin,
     dev,
+    tag,
     rank,
     setRank,
     adminResetCode,

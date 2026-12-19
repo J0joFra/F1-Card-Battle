@@ -14,7 +14,7 @@ import { EVENT_CREDITS, EVENT_MAX, EVENT_PACKS, eventActive, newsOf } from '../g
 import { CardView } from '../components/CardView';
 import { CARD_BY_ID } from '../game/cards';
 import { PlayerAvatar } from '../components/PlayerAvatar';
-import { DevTag, InviteFriend, RankPlate } from '../components/Ranked';
+import { DevTag, PlayerTag, InviteFriend, RankPlate } from '../components/Ranked';
 import { HelpButton } from '../components/TutorialSection';
 import { askConfirm } from '../components/ConfirmDialog';
 import { haptic, sfx } from '../lib/feedback';
@@ -286,7 +286,7 @@ export function FriendScreen({ account, progress, lobby, onCreate, onJoin, onEdi
                 )}
                 <span className="who">
                   <b>
-                    {f.name ?? t('fr_opponent')} {f.dev && <DevTag />} {f.rank && <RankPlate rank={f.rank} />}
+                    {f.name ?? t('fr_opponent')} {f.dev && <DevTag />} {f.tag && <PlayerTag tag={f.tag} />} {f.rank && <RankPlate rank={f.rank} />}
                   </b>
                   <small>{f.online ? t('fr_online') : t('fr_offline')}</small>
                 </span>

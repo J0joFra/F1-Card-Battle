@@ -2,7 +2,7 @@
 // Questo file viene impacchettato con la logica di gioco in supabase/functions/game/index.js
 // da `npm run build:server` (vedi scripts/build-edge.mjs).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { GameError, handle, type GameRequest, type MatchRecord, type PvpRecord, type OfferRecord, type QueueRow, type Store, type SupportAnswers, type TradeRecord } from '../src/server/actions';
+import { GameError, handle, type GameRequest, type MatchRecord, type PvpRecord, type OfferRecord, type PlayerTagId, type QueueRow, type Store, type SupportAnswers, type TradeRecord } from '../src/server/actions';
 import type { Progress } from '../src/game/collection';
 import { usernameOf, type Avatar } from '../src/game/profile';
 
@@ -46,6 +46,12 @@ const PLAY_GAMES_CLIENT_ID =
 const ADMIN_ACCOUNTS = (Deno.env.get('ADMIN_ACCOUNTS') ?? '8a95dbb2-cce6-4950-849e-0176be00729c').split(',').map((s) => s.trim()).filter(Boolean);
 // Sviluppatore del gioco (etichetta "Sviluppatore" sul profilo, visibile a tutti). Di base big_eis.
 const DEV_ACCOUNTS = (Deno.env.get('DEV_ACCOUNTS') ?? '8a95dbb2-cce6-4950-849e-0176be00729c').split(',').map((s) => s.trim()).filter(Boolean);
+// etichette speciali date dallo sviluppatore (accanto al nome, visibili a tutti)
+const PLAYER_TAGS: Record<string, PlayerTagId> = {
+  '49a6cc34-187a-4254-812b-95a2487a819e': 'pro', // gregorio
+  '6585dbd0-373d-4598-a2d1-4a39b10b6a30': 'unpacker', // pinga
+  '28456190-f9dd-4620-9d44-860dfe995e97': 'tester', // claudia
+};
 
 // Il codice monouso mandato dall'app si scambia con Google: così si sa con certezza chi è il giocatore.
 async function playGamesPlayer(code: string): Promise<string | null> {
@@ -399,6 +405,9 @@ function storeFor(userId: string, device: string, displayName: string | null): S
     },
     devAccounts() {
       return DEV_ACCOUNTS;
+    },
+    playerTags() {
+      return PLAYER_TAGS;
     },
     async countOnline(since) {
       const { count, error } = await admin

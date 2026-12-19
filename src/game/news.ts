@@ -15,6 +15,7 @@ export const EVENT_MAX = 5;
 export interface NewsState {
   seen?: string; // ultimo popup Novità visto
   event?: { id: string; until: number; got: string[] }; // evento inviti: fine (ms) e amici già premiati
+  shout?: string; // messaggio personale dello sviluppatore già letto (etichetta dell'account)
 }
 
 export const newsOf = (p: Progress): NewsState => (p.news && typeof p.news === 'object' ? p.news : {});

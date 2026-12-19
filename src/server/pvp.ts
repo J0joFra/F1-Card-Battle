@@ -26,7 +26,7 @@ import {
 } from '../game/engine';
 import { applyMatchEnd, flipMatch, loadMatch, storeMatch, toView } from '../game/match';
 import { matchBonusFor } from '../game/adReward';
-import { inviteReward, markNewsSeen } from '../game/news';
+import { inviteReward, markNewsSeen, newsOf } from '../game/news';
 import { cardOrThrow, checkDate, GameError, myProgress, nowOf, validDeck, withProfile, type Ctx } from './common';
 import type { GameRequest, GameResponse, Outcome, PvpInfo, PvpRecord, QueueRow, Store } from './types';
 
@@ -95,6 +95,7 @@ async function pvpResponse(store: Store, id: string, rec: PvpRecord, now: number
     ...(rec.ranked ? { opponentPoints: side === 'player' ? rec.ranked.guest : rec.ranked.host } : {}),
     ...(rec.bot ? { bot: true } : {}),
     ...(opponentId && store.devAccounts().includes(opponentId) ? { opponentDev: true } : {}),
+    ...(opponentId && store.playerTags()[opponentId] ? { opponentTag: store.playerTags()[opponentId] } : {}),
   };
   const res: GameResponse = { pvp: info };
   const g = typeof game === 'number' && game >= 0 && game < rec.games.length ? game : current;
@@ -563,6 +564,7 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
           online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS,
           ...(ranks[f.id] ? { rank: ranks[f.id] } : {}),
           ...(store.devAccounts().includes(f.id) ? { dev: true } : {}),
+          ...(store.playerTags()[f.id] ? { tag: store.playerTags()[f.id] } : {}),
         }))
         .sort((a, b) => Number(b.online) - Number(a.online) || (a.name ?? '').localeCompare(b.name ?? ''));
       return { friends };
@@ -579,6 +581,7 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
         points: p.points,
         online: p.id === store.me.id || (p.lastSeen !== null && now - p.lastSeen < ONLINE_MS),
         ...(devs.includes(p.id) ? { dev: true } : {}),
+        ...(store.playerTags()[p.id] ? { tag: store.playerTags()[p.id] } : {}),
         ...(p.id === store.me.id ? { me: true } : {}),
       }));
       return { top };
@@ -587,6 +590,14 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
     case 'news_seen': {
       if (typeof req.id !== 'string') throw new GameError('bad_request');
       const res = await withProfile(store, ctx, (p) => ({ progress: markNewsSeen(p, req.id, now) }));
+      return { progress: res.progress };
+    }
+
+    case 'shout_seen': {
+      // messaggio personale dello sviluppatore (in Ranked) letto: non ricompare
+      const tag = store.playerTags()[store.me.id];
+      if (!tag) throw new GameError('bad_request');
+      const res = await withProfile(store, ctx, (p) => ({ progress: { ...p, news: { ...newsOf(p), shout: tag } } }));
       return { progress: res.progress };
     }
 
@@ -623,6 +634,7 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
           total: TOTAL_CARDS,
           best3,
           ...(store.devAccounts().includes(uid) ? { dev: true } : {}),
+          ...(store.playerTags()[uid] ? { tag: store.playerTags()[uid] } : {}),
           ...(!me && (await store.isFriend(uid)) ? { friend: true } : {}),
           ...(me ? { me: true } : {}),
         },

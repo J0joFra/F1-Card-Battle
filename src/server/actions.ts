@@ -184,7 +184,7 @@ export async function handle(req: GameRequest, store: Store, ctx: Ctx): Promise<
       // account ripreso con il codice ma ancora senza nickname e avatar: il telefono li fa completare
       if (row) {
         const rank = profileOf(account) ? ((await store.rankedRanks([id], ctx.today))[id] ?? null) : null;
-        return { progress: normalizeProgress(row.progress), profile: profileOf(account), needsProfile: !profileOf(account), account: id, rank, ...((await store.isAdmin()) ? { admin: true } : {}), ...(store.devAccounts().includes(id) ? { dev: true } : {}) };
+        return { progress: normalizeProgress(row.progress), profile: profileOf(account), needsProfile: !profileOf(account), account: id, rank, ...((await store.isAdmin()) ? { admin: true } : {}), ...(store.devAccounts().includes(id) ? { dev: true } : {}), ...(store.playerTags()[id] ? { tag: store.playerTags()[id] } : {}) };
       }
       // nessun profilo: il telefono chiede nickname, avatar e pilota preferito (profile_create)
       return { needsProfile: true };
