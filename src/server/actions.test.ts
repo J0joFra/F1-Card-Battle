@@ -1843,6 +1843,21 @@ describe('server: top 100 Ranked', () => {
     expect((await handle({ action: 'sync' }, db.as('admin'), ctx)).dev).toBe(true);
     expect((await handle({ action: 'sync' }, db.as('anna'), ctx)).dev).toBeUndefined();
   });
+
+  it('scheda di un giocatore: statistiche pubbliche, solo profili con nickname', async () => {
+    const db = memoryDb();
+    const acc = (nick: string) => ({ nickname: nick, avatar: { ...AVATAR }, favorite: 'lewis-hamilton', movedTo: null, recoveryHash: null, legacy: null });
+    db.profiles.set('anna', { progress: { ...starterProgress(seededRng('a')), wins: 7, losses: 3, draws: 1, ranked: { points: 300, best: 2 }, stats: { pvpWins: 4, packs: 9 } }, version: 1 });
+    db.profiles.set('bruno', { progress: starterProgress(seededRng('b')), version: 1 });
+    db.accounts.set('anna', acc('Anna'));
+    const ctx: Ctx = { today: '2026-12-02', rng: seededRng('top') };
+    const { player } = await handle({ action: 'player_stats', player: 'anna' }, db.as('bruno', 'Bruno'), ctx);
+    expect(player).toMatchObject({ id: 'anna', name: 'Anna', favorite: 'lewis-hamilton', points: 300, best: 2, rank: 1, wins: 7, losses: 3, draws: 1, pvpWins: 4, packs: 9, cards: 15 });
+    expect(player!.best3).toHaveLength(3);
+    expect(player!.friend).toBeUndefined();
+    await expect(handle({ action: 'player_stats', player: 'bruno' }, db.as('anna'), ctx)).rejects.toThrow('no_player');
+    await expect(handle({ action: 'player_stats', player: 'x y' }, db.as('anna'), ctx)).rejects.toThrow('no_player');
+  });
 });
 
 describe('limiti di rarità: Ranked e resto del gioco', () => {

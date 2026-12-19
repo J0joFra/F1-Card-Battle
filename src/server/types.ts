@@ -77,7 +77,8 @@ export type GameRequest =
   | { action: 'market_cancel'; offer: string; date: string }
   | { action: 'market_fill'; offer: string; want: string; date: string }
   | { action: 'friend_add_offer'; offer: string }
-  | { action: 'ranked_top' }; // top 100 Ranked di oggi
+  | { action: 'ranked_top' } // top 100 Ranked in tempo reale
+  | { action: 'player_stats'; player: string }; // statistiche pubbliche di un giocatore
 
 export type PvpStatus = 'waiting' | 'playing' | 'finished' | 'cancelled';
 export type Outcome = Exclude<MatchOutcome, null>;
@@ -215,6 +216,28 @@ export interface Friend {
   dev?: boolean; // lo sviluppatore del gioco
 }
 
+// statistiche pubbliche di un giocatore (scheda dalla classifica)
+export interface PlayerStats {
+  id: string;
+  name: string | null;
+  avatar: Avatar | null;
+  favorite: string | null; // id del pilota preferito
+  points: number; // coppe Ranked attuali
+  best: number; // campionato più alto raggiunto
+  rank: number | null; // posizione nella top 100 (null = fuori)
+  wins: number;
+  losses: number;
+  draws: number;
+  pvpWins: number; // vittorie contro altri giocatori
+  packs: number; // pacchetti aperti
+  cards: number; // carte diverse possedute
+  total: number; // carte del gioco
+  best3: string[]; // le sue 3 carte migliori
+  dev?: boolean;
+  friend?: boolean;
+  me?: boolean;
+}
+
 // un giocatore della top 100 Ranked di oggi (coppe della classifica, fissate per la giornata)
 export interface TopPlayer {
   id: string;
@@ -291,6 +314,7 @@ export interface GameResponse {
   admin?: boolean; // l'account è amministratore (può dare un nuovo codice a chi l'ha dimenticato)
   dev?: boolean; // l'account è dello sviluppatore del gioco (etichetta sul profilo)
   top?: TopPlayer[]; // top 100 Ranked di oggi
+  player?: PlayerStats; // scheda di un giocatore
   target?: string; // amministratori: nickname dell'account a cui è stato dato il nuovo codice
   username?: string; // amministratori: username dell'account (per l'email al giocatore)
   email?: string; // amministratori: email a cui mandare il nuovo codice
