@@ -344,7 +344,7 @@ export function DevTag({ full = false }: { full?: boolean }) {
 const TAGS: Record<PlayerTagId, { label: string; icon: string }> = {
   pro: { label: 'PRO PLAYER', icon: '🏎️' },
   unpacker: { label: 'UNPACKER', icon: '📦' },
-  tester: { label: '1° TESTER', icon: '🧪' },
+  tester: { label: '1ª TESTER', icon: '🧪' },
 };
 export function PlayerTag({ tag, full = false }: { tag: PlayerTagId; full?: boolean }) {
   const t = TAGS[tag];
