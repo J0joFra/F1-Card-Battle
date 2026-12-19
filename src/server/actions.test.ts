@@ -122,6 +122,17 @@ function memoryDb() {
     async isAdmin() {
       return id === 'admin';
     },
+    devAccounts() {
+      return ['admin'];
+    },
+    async rankedTop() {
+      return [...profiles.entries()]
+        .map(([pid, r]) => ({ pid, pts: normalizeProgress(r.progress).ranked?.points ?? 0 }))
+        .filter((x) => x.pts > 0 && accounts.get(x.pid)?.nickname)
+        .sort((a, b) => b.pts - a.pts)
+        .slice(0, 100)
+        .map((x, i) => ({ id: x.pid, rank: i + 1, points: x.pts, name: names.get(x.pid) ?? null, avatar: null, lastSeen: seen.get(x.pid) ?? null }));
+    },
     async adminPlayers(since) {
       return [...seen.entries()]
         .filter(([, t]) => t >= since)
@@ -1813,6 +1824,24 @@ describe('server: top 100 Ranked', () => {
     expect((await handle({ action: 'sync' }, db.as('bruno'), ctx)).rank).toBe(1);
     expect((await handle({ action: 'sync' }, db.as('anna'), ctx)).rank).toBe(2);
     expect((await handle({ action: 'sync' }, db.as('carla'), ctx)).rank).toBeNull();
+  });
+
+  it('elenco della top 100: posizione, nome, coppe, online, sviluppatore', async () => {
+    const db = memoryDb();
+    const acc = (nick: string) => ({ nickname: nick, avatar: { ...AVATAR }, favorite: null, movedTo: null, recoveryHash: null, legacy: null });
+    const prof = (pts: number) => ({ progress: { ...starterProgress(seededRng(String(pts))), ranked: { points: pts, best: 0 } }, version: 1 });
+    db.profiles.set('anna', prof(300));
+    db.profiles.set('admin', prof(900));
+    for (const [id, n] of [['anna', 'Anna'], ['admin', 'Joaquim']]) db.accounts.set(id, acc(n));
+    db.as('admin', 'Joaquim');
+    const ctx: Ctx = { today: '2026-12-02', rng: seededRng('top') };
+    const { top } = await handle({ action: 'ranked_top' }, db.as('anna', 'Anna'), ctx);
+    expect(top).toEqual([
+      { id: 'admin', rank: 1, name: 'Joaquim', avatar: null, points: 900, online: false, dev: true },
+      { id: 'anna', rank: 2, name: 'Anna', avatar: null, points: 300, online: true, me: true },
+    ]);
+    expect((await handle({ action: 'sync' }, db.as('admin'), ctx)).dev).toBe(true);
+    expect((await handle({ action: 'sync' }, db.as('anna'), ctx)).dev).toBeUndefined();
   });
 });
 

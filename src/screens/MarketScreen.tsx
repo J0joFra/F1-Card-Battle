@@ -11,6 +11,7 @@ import type { Card, Rarity } from '../types';
 import { CardView } from '../components/CardView';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { askConfirm } from '../components/ConfirmDialog';
+import { DevTag } from '../components/Ranked';
 import { haptic, sfx } from '../lib/feedback';
 import { callGame } from '../lib/api';
 
@@ -236,7 +237,9 @@ export function MarketScreen({ account, progress, today, tabs, call, onProfile }
                 <div className="mk-owner">
                   {o.avatar ? <PlayerAvatar avatar={o.avatar} size={30} /> : <span className="mk-dot" />}
                   <span className="mk-oname">
-                    <b>{o.ownerName ?? '?'}</b>
+                    <b>
+                      {o.ownerName ?? '?'} {o.ownerDev && <DevTag />}
+                    </b>
                     <small className="muted">{t('mk_left', { t: left(o.expiresAt - now) })}</small>
                   </span>
                   {friendBtn(o)}

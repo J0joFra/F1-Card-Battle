@@ -2,9 +2,10 @@ import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
-import { LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, leagueName } from '../components/Ranked';
+import { DevTag, LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, TopSheet, leagueName } from '../components/Ranked';
 import type { PlayerProfile } from '../game/profile';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { callGame } from '../lib/api';
 import { coin } from '../lib/season';
 
 /*
@@ -22,13 +23,27 @@ interface Props {
   profile?: PlayerProfile | null; // per condividere il profilo
   username?: string | null;
   rank?: number | null; // posizione nella top 100 di oggi
+  dev?: boolean; // sei lo sviluppatore del gioco
+  onRank?: (rank: number | null) => void; // la tua posizione appena letta (classifica in tempo reale)
 }
 
-export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank }: Props) {
+export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank, dev, onRank }: Props) {
   const { t } = useI18n();
   const { points, best } = rankedOf(progress);
   const { league, ratio, toNext } = leagueProgress(points);
   const [intro, setIntro] = useState(false);
+  const [showTop, setShowTop] = useState(false);
+  // la classifica cambia in tempo reale: entrando nella pagina si rilegge la tua posizione
+  useEffect(() => {
+    if (!online || !onRank) return;
+    let alive = true;
+    callGame({ action: 'ranked_top' })
+      .then((r) => alive && onRank(r.top?.find((p) => p.me)?.rank ?? null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [online, points]); // eslint-disable-line react-hooks/exhaustive-deps
   const road = LEAGUES.map((l, i) => ({ ...l, i })).reverse();
   return (
     <div className="screen ranked">
@@ -50,7 +65,16 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
         <div className="rk-cups">
           <Trophy size={20} /> <b>{points}</b> <span>{t('rk_cupsWord')}</span>
         </div>
-        {rank && <RankPlate rank={rank} big />}
+        {dev && <DevTag full />}
+        {rank ? (
+          <RankPlate rank={rank} big onClick={() => setShowTop(true)} />
+        ) : (
+          online && (
+            <button className="btn ghost small top-see" onClick={() => setShowTop(true)}>
+              <Trophy size={15} /> {t('top_see')}
+            </button>
+          )
+        )}
         <div className="bar">
           <div style={{ width: `${Math.round(ratio * 100)}%` }} />
         </div>
@@ -105,6 +129,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
       </section>
 
       {intro && <LeagueIntro league={league} onDone={() => setIntro(false)} />}
+      {showTop && <TopSheet onClose={() => setShowTop(false)} onMine={onRank} />}
     </div>
   );
 }

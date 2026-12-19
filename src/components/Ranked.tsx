@@ -1,12 +1,13 @@
-import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { ArrowLeftRight, ChevronRight, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { ArrowLeftRight, ChevronRight, Code2, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react';
 import { useI18n, type TFn, type TKey } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import type { PlayerProfile } from '../game/profile';
-import type { QueueInfo } from '../server/actions';
+import type { QueueInfo, TopPlayer } from '../server/actions';
+import { PlayerAvatar } from './PlayerAvatar';
 
 // Gara classificata: stemma del campionato, card in home, ricerca dell'avversario e invito agli amici.
 
@@ -308,13 +309,116 @@ export function SocialTabs({ value, onChange }: { value: SocialTab; onChange: (v
   );
 }
 
-// Targhetta dorata della top 100 Ranked: "#posizione" (classifica del giorno)
-export function RankPlate({ rank, big = false }: { rank: number; big?: boolean }) {
+// Targhetta dorata della top 100 Ranked: "#posizione" (classifica del giorno); con onClick apre la top 100
+export function RankPlate({ rank, big = false, onClick }: { rank: number; big?: boolean; onClick?: () => void }) {
+  const { t } = useI18n();
+  const inner = (
+    <>
+      {big && <small>{t('rk_top100')}</small>}#{rank}
+    </>
+  );
+  return onClick ? (
+    <button className={`rank-plate ${big ? 'big' : ''} tap`} title={t('rk_rankHint')} onClick={onClick}>
+      {inner}
+    </button>
+  ) : (
+    <span className={`rank-plate ${big ? 'big' : ''}`} title={t('rk_rankHint')}>
+      {inner}
+    </span>
+  );
+}
+
+// Etichetta dello sviluppatore del gioco, accanto al nome (visibile a tutti)
+export function DevTag({ full = false }: { full?: boolean }) {
   const { t } = useI18n();
   return (
-    <span className={`rank-plate ${big ? 'big' : ''}`} title={t('rk_rankHint')}>
-      {big && <small>{t('rk_top100')}</small>}#{rank}
+    <span className={`dev-tag ${full ? 'full' : ''}`} title={t('dev_title')}>
+      <Code2 size={full ? 13 : 11} strokeWidth={3} /> {full ? t('dev_tag') : 'DEV'}
     </span>
+  );
+}
+
+const TOP_POLL_MS = 10_000;
+
+// Tendina dal basso con la top 100 Ranked di oggi: posizione, giocatore, coppe e chi è online
+export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (rank: number | null) => void }) {
+  const { t } = useI18n();
+  const [top, setTop] = useState<TopPlayer[] | null>(null);
+  const [error, setError] = useState(false);
+  const meRef = useRef<HTMLLIElement>(null);
+  // classifica in tempo reale: si ricarica ogni pochi secondi finché la tendina è aperta
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      callGame({ action: 'ranked_top' })
+        .then((r) => {
+          if (!alive) return;
+          const list = r.top ?? [];
+          setTop(list);
+          onMine?.(list.find((p) => p.me)?.rank ?? null);
+        })
+        .catch(() => alive && setError(true));
+    void load();
+    const id = setInterval(load, TOP_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (top && !scrolled.current) {
+      scrolled.current = true;
+      meRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [top]);
+  const online = top?.filter((p) => p.online).length ?? 0;
+  return (
+    <div className="overlay sheet-backdrop" onClick={onClose}>
+      <div className="sheet top-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="sheet-grip" />
+        <header className="sheet-head">
+          <h2>
+            <Trophy size={20} /> {t('rk_top100')}
+          </h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t('close')}>
+            <X size={20} />
+          </button>
+        </header>
+        <p className="muted small top-sub">
+          {t('top_sub')}
+          {top && top.length > 0 && <> · <span className="top-on-dot" /> {t('top_online', { n: online })}</>}
+        </p>
+        {!top ? (
+          <p className="muted center">{error ? t('err_network') : '…'}</p>
+        ) : top.length === 0 ? (
+          <p className="muted center">{t('top_empty')}</p>
+        ) : (
+          <ol className="top-list">
+            {top.map((p) => (
+              <li key={p.id} ref={p.me ? meRef : undefined} className={`${p.me ? 'me' : ''} ${p.dev ? 'dev' : ''} ${p.rank <= 3 ? `podium p${p.rank}` : ''}`}>
+                <span className="top-rank">{p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : p.rank}</span>
+                <span className="top-av">
+                  {p.avatar ? <PlayerAvatar avatar={p.avatar} size={36} /> : <span className="top-av-empty" />}
+                  {p.online && <i className="top-on" title={t('top_isOnline')} />}
+                </span>
+                <span className="top-name">
+                  <b>
+                    {p.name ?? '?'} {p.me && <small className="muted">({t('tr_you')})</small>}
+                  </b>
+                  <span className="top-meta">
+                    {p.dev ? <DevTag full /> : <small className="muted">{leagueName(leagueProgress(p.points).league, t)}</small>}
+                  </span>
+                </span>
+                <span className="top-pts">
+                  <Trophy size={14} /> {p.points}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
   );
 }
 

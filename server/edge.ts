@@ -44,6 +44,8 @@ const PLAY_GAMES_CLIENT_ID =
 
 // Amministratori (account): possono dare un nuovo codice di recupero a chi l'ha dimenticato. Di base big_eis.
 const ADMIN_ACCOUNTS = (Deno.env.get('ADMIN_ACCOUNTS') ?? '8a95dbb2-cce6-4950-849e-0176be00729c').split(',').map((s) => s.trim()).filter(Boolean);
+// Sviluppatore del gioco (etichetta "Sviluppatore" sul profilo, visibile a tutti). Di base big_eis.
+const DEV_ACCOUNTS = (Deno.env.get('DEV_ACCOUNTS') ?? '8a95dbb2-cce6-4950-849e-0176be00729c').split(',').map((s) => s.trim()).filter(Boolean);
 
 // Il codice monouso mandato dall'app si scambia con Google: così si sa con certezza chi è il giocatore.
 async function playGamesPlayer(code: string): Promise<string | null> {
@@ -374,12 +376,29 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       if (error) throw error;
       return count ?? 0;
     },
-    async rankedRanks(ids, today) {
-      const { error: e1 } = await admin.rpc('ranked_board_refresh', { today });
-      if (e1) throw e1;
-      const { data, error } = await admin.from('ranked_board').select('user_id, rank').in('user_id', ids);
+    // classifica in tempo reale (top 100 calcolata dai punti attuali a ogni richiesta)
+    async rankedRanks(ids) {
+      const { data, error } = await admin.rpc('ranked_live');
       if (error) throw error;
-      return Object.fromEntries((data ?? []).map((r) => [r.user_id as string, r.rank as number]));
+      const want = new Set(ids);
+      return Object.fromEntries(((data ?? []) as { user_id: string; rank: number }[]).filter((r) => want.has(r.user_id)).map((r) => [r.user_id, r.rank]));
+    },
+    async rankedTop() {
+      const { data, error } = await admin.rpc('ranked_live');
+      if (error) throw error;
+      const rows = (data ?? []) as { user_id: string; rank: number; points: number }[];
+      if (!rows.length) return [];
+      const { data: profiles, error: e2 } = await admin.from('profiles').select('id, display_name, avatar, last_seen').in('id', rows.map((r) => r.user_id));
+      if (e2) throw e2;
+      type Row = { id: string; display_name: string | null; avatar: Avatar | null; last_seen: string | null };
+      const byId = new Map(((profiles ?? []) as Row[]).map((p) => [p.id, p]));
+      return rows.map((r) => {
+        const p = byId.get(r.user_id);
+        return { id: r.user_id, rank: r.rank, points: r.points, name: p?.display_name ?? null, avatar: p?.avatar ?? null, lastSeen: p?.last_seen ? Date.parse(p.last_seen) : null };
+      });
+    },
+    devAccounts() {
+      return DEV_ACCOUNTS;
     },
     async countOnline(since) {
       const { count, error } = await admin

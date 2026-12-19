@@ -93,6 +93,7 @@ async function pvpResponse(store: Store, id: string, rec: PvpRecord, now: number
     bestOf: rec.bestOf ?? SERIES_GAMES,
     ...(rec.ranked ? { opponentPoints: side === 'player' ? rec.ranked.guest : rec.ranked.host } : {}),
     ...(rec.bot ? { bot: true } : {}),
+    ...(opponentId && store.devAccounts().includes(opponentId) ? { opponentDev: true } : {}),
   };
   const res: GameResponse = { pvp: info };
   const g = typeof game === 'number' && game >= 0 && game < rec.games.length ? game : current;
@@ -540,9 +541,32 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
       const list = await store.listFriends();
       const ranks = list.length ? await store.rankedRanks(list.map((f) => f.id), ctx.today) : {};
       const friends = list
-        .map((f) => ({ id: f.id, name: f.name, avatar: f.avatar ?? null, online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS, ...(ranks[f.id] ? { rank: ranks[f.id] } : {}) }))
+        .map((f) => ({
+          id: f.id,
+          name: f.name,
+          avatar: f.avatar ?? null,
+          online: f.lastSeen !== null && now - f.lastSeen < ONLINE_MS,
+          ...(ranks[f.id] ? { rank: ranks[f.id] } : {}),
+          ...(store.devAccounts().includes(f.id) ? { dev: true } : {}),
+        }))
         .sort((a, b) => Number(b.online) - Number(a.online) || (a.name ?? '').localeCompare(b.name ?? ''));
       return { friends };
+    }
+
+    case 'ranked_top': {
+      await store.touch(now);
+      const devs = store.devAccounts();
+      const top = (await store.rankedTop(ctx.today)).map((p) => ({
+        id: p.id,
+        rank: p.rank,
+        name: p.name,
+        avatar: p.avatar ?? null,
+        points: p.points,
+        online: p.id === store.me.id || (p.lastSeen !== null && now - p.lastSeen < ONLINE_MS),
+        ...(devs.includes(p.id) ? { dev: true } : {}),
+        ...(p.id === store.me.id ? { me: true } : {}),
+      }));
+      return { top };
     }
 
     case 'friend_add': {
