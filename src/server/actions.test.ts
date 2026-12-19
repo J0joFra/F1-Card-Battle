@@ -1436,6 +1436,8 @@ describe('server: gara classificata', () => {
     const d = await handle({ action: 'ranked_poll' }, t.dario, t.c);
     expect(d.pvp).toMatchObject({ status: 'playing', bot: true, bestOf: 1 });
     expect(d.pvp!.opponent).toMatch(/Bot/);
+    expect(BOT_AFTER_MS).toBe(5000);
+    expect(d.view!.chooser).toBe('player'); // contro il bot parte sempre il giocatore
     expect(t.db.queue.has('dario')).toBe(false);
     // rientrare non crea una seconda gara
     expect((await join(t.dario, t.c)).pvp!.id).toBe(d.pvp!.id);

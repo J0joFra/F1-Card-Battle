@@ -3,7 +3,7 @@ import { ArrowLeftRight, ChevronRight, Copy, Gift, Share2, Trophy, Users, X } fr
 import { useI18n, type TFn, type TKey } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
-import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PLAYER_WAIT_MS, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
+import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import type { PlayerProfile } from '../game/profile';
 import type { QueueInfo } from '../server/actions';
@@ -189,8 +189,8 @@ export function RankedQueue({ queue, progress, onCancel }: { queue: QueueInfo; p
     return () => clearInterval(id);
   }, []);
   const secs = Math.max(0, Math.floor((now - started) / 1000));
-  // nessun avversario dopo l'attesa per i giocatori: conto alla rovescia per il bot (o invito a un amico)
-  const lonely = queue.botIn !== undefined ? secs * 1000 >= PLAYER_WAIT_MS : secs >= 15 && queue.searching === 0;
+  // senza bot (non dovrebbe succedere): dopo 15 s da soli, invito a un amico
+  const lonely = queue.botIn === undefined && secs >= 15 && queue.searching === 0;
   return (
     <div className="overlay modal-backdrop ranked-queue">
       <div className="modal pop" role="dialog" aria-modal="true">
@@ -203,9 +203,7 @@ export function RankedQueue({ queue, progress, onCancel }: { queue: QueueInfo; p
         {lonely && (
           <div className="rk-lonely">
             <p>
-              {queue.botIn !== undefined
-                ? t('rk_botSoon', { s: Math.max(1, Math.ceil((queue.botIn - (now - started - queue.waited)) / 1000)) })
-                : t('rk_lonely')}
+              {t('rk_lonely')}
             </p>
             <InviteFriend compact />
           </div>

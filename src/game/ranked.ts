@@ -24,11 +24,10 @@ export type LeagueId = (typeof LEAGUES)[number]['id'];
 export const RANKED_POINTS = { player: 25, draw: 5, cpu: -19 } as const;
 // Contro il bot (quando nessun giocatore del campionato è online): coppe vinte dimezzate, quelle perse uguali.
 export const RANKED_BOT_POINTS = { player: 12, draw: 2, cpu: RANKED_POINTS.cpu } as const;
-// in coda si cerca prima un giocatore vero per PLAYER_WAIT_MS; se non arriva nessuno, ancora BOT_EXTRA_MS
+// in coda si cerca prima un giocatore vero per PLAYER_WAIT_MS; se non arriva nessuno, subito il bot
 // (con il conto alla rovescia a schermo) e poi si corre contro il bot
 export const PLAYER_WAIT_MS = 5_000;
-export const BOT_EXTRA_MS = 3_000;
-export const BOT_AFTER_MS = PLAYER_WAIT_MS + BOT_EXTRA_MS;
+export const BOT_AFTER_MS = PLAYER_WAIT_MS;
 
 // Abbandono: chi esce perde poche coppe e chi resta ne prende poche, così regalare vittorie non conviene
 // (un secondo account o un amico che abbandona subito). Se l'avversario esce prima di RANKED_MIN_ROUNDS round,

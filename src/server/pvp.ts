@@ -269,8 +269,8 @@ async function startBot(store: Store, ctx: Ctx, me: Omit<QueueRow, 'user'> & { j
   const botDeck = buildCpuDeck(myDeck, ctx.rng, PLAYABLE_CARDS, 3);
   const league = leagueRange(me.points);
   const botPoints = Math.min(league.hi, Math.max(league.lo, me.points + Math.round((ctx.rng() - 0.5) * 120)));
-  const leader = firstLeader(myDeck, botDeck, me.points, botPoints, ctx.rng);
-  const first = botTurn(newMatch(myDeck, botDeck, ctx.rng, leader, HAND_SIZE), ctx);
+  // contro il bot guida sempre il giocatore il primo round
+  const first = botTurn(newMatch(myDeck, botDeck, ctx.rng, 'player', HAND_SIZE), ctx);
   const rec: PvpRecord = {
     code: newCode(ctx),
     status: 'playing',
