@@ -40,7 +40,11 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.setOnApplyWindowInsetsListener(web, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
-            boolean keyboard = windowInsets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > bars.bottom;
+            // barra di navigazione nascosta (per esempio da Game Booster di Samsung, che riconosce il gioco): può
+            // riapparire sopra il gioco in qualsiasi momento, quindi il suo spazio si lascia libero lo stesso
+            Insets nav = windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars());
+            int bottom = Math.max(bars.bottom, nav.bottom);
+            boolean keyboard = windowInsets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > bottom;
             ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
             // ai lati (telefono in orizzontale, fotocamera di lato) si lascia lo spazio con i margini
             mlp.leftMargin = bars.left;
@@ -49,7 +53,7 @@ public class MainActivity extends BridgeActivity {
             v.setLayoutParams(mlp);
             float density = getResources().getDisplayMetrics().density;
             insetTop = bars.top / density;
-            insetBottom = keyboard ? 0 : bars.bottom / density;
+            insetBottom = keyboard ? 0 : bottom / density;
             pushInsets();
             return WindowInsetsCompat.CONSUMED;
         });
