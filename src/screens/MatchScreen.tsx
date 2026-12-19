@@ -12,6 +12,7 @@ import { FIRST_WIN_CREDITS, WINS_PER_PACK } from '../game/collection';
 import { DAILY_REWARD_CREDITS } from '../game/daily';
 import { CardBack, CardView } from '../components/CardView';
 import { askConfirm } from '../components/ConfirmDialog';
+import { DevTag } from '../components/Ranked';
 import { haptic, reducedMotion, sfx } from '../lib/feedback';
 
 // tempo della carta CPU che si gira prima di mostrare il risultato del round
@@ -35,6 +36,7 @@ interface Props {
   driver: MatchDriver; // chi arbitra: il telefono (ospite) o il server
   title?: string;
   opponent?: string; // sfida tra amici: nome dell'avversario al posto di "CPU"
+  opponentDev?: boolean; // l'avversario è lo sviluppatore del gioco
   synced?: boolean; // sfida tra amici: dopo ogni mossa si passa da soli alla carta successiva, insieme all'avversario
   endExtra?: ReactNode; // a fine partita (es. punteggio della serie al meglio di 3)
   endButton?: string; // testo del pulsante a fine partita (es. "Partita 2")
@@ -68,6 +70,7 @@ export function MatchScreen({
   driver,
   title,
   opponent,
+  opponentDev,
   synced,
   endExtra,
   endButton,
@@ -391,7 +394,9 @@ export function MatchScreen({
           </div>
         </div>
         <div className="side cpu">
-          <small>{t('m_cpu')}</small>
+          <small>
+            {t('m_cpu')} {opponentDev && <DevTag />}
+          </small>
           <b key={`c${shown.cpu}`} className={shown.cpu ? 'bump' : ''}>
             {shown.cpu}
           </b>

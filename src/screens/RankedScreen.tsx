@@ -2,7 +2,7 @@ import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
-import { LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, leagueName } from '../components/Ranked';
+import { DevTag, LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, TopSheet, leagueName } from '../components/Ranked';
 import type { PlayerProfile } from '../game/profile';
 import { useState, type ReactNode } from 'react';
 import { coin } from '../lib/season';
@@ -22,13 +22,15 @@ interface Props {
   profile?: PlayerProfile | null; // per condividere il profilo
   username?: string | null;
   rank?: number | null; // posizione nella top 100 di oggi
+  dev?: boolean; // sei lo sviluppatore del gioco
 }
 
-export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank }: Props) {
+export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank, dev }: Props) {
   const { t } = useI18n();
   const { points, best } = rankedOf(progress);
   const { league, ratio, toNext } = leagueProgress(points);
   const [intro, setIntro] = useState(false);
+  const [showTop, setShowTop] = useState(false);
   const road = LEAGUES.map((l, i) => ({ ...l, i })).reverse();
   return (
     <div className="screen ranked">
@@ -50,7 +52,16 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
         <div className="rk-cups">
           <Trophy size={20} /> <b>{points}</b> <span>{t('rk_cupsWord')}</span>
         </div>
-        {rank && <RankPlate rank={rank} big />}
+        {dev && <DevTag full />}
+        {rank ? (
+          <RankPlate rank={rank} big onClick={() => setShowTop(true)} />
+        ) : (
+          online && (
+            <button className="btn ghost small top-see" onClick={() => setShowTop(true)}>
+              <Trophy size={15} /> {t('top_see')}
+            </button>
+          )
+        )}
         <div className="bar">
           <div style={{ width: `${Math.round(ratio * 100)}%` }} />
         </div>
@@ -105,6 +116,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
       </section>
 
       {intro && <LeagueIntro league={league} onDone={() => setIntro(false)} />}
+      {showTop && <TopSheet onClose={() => setShowTop(false)} />}
     </div>
   );
 }

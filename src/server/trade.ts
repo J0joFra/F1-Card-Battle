@@ -106,6 +106,7 @@ async function market(store: Store, now: number, date: string): Promise<MarketIn
       status: o.status === 'done' ? 'done' : 'open',
       ...(o.status === 'done' ? { taker: o.taker, takerName: o.taker && o.taker !== me ? (names[o.taker]?.name ?? null) : store.me.name, got: o.got } : {}),
       ...(other ? { friend: friends.has(other) } : {}),
+      ...(o.owner !== me && store.devAccounts().includes(o.owner) ? { ownerDev: true } : {}),
     };
   };
   const byNew = (a: OfferRecord, b: OfferRecord) => b.createdAt - a.createdAt;

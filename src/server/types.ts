@@ -76,7 +76,8 @@ export type GameRequest =
   | { action: 'market_offer'; give: string; wants: string[]; date: string }
   | { action: 'market_cancel'; offer: string; date: string }
   | { action: 'market_fill'; offer: string; want: string; date: string }
-  | { action: 'friend_add_offer'; offer: string };
+  | { action: 'friend_add_offer'; offer: string }
+  | { action: 'ranked_top' }; // top 100 Ranked di oggi
 
 export type PvpStatus = 'waiting' | 'playing' | 'finished' | 'cancelled';
 export type Outcome = Exclude<MatchOutcome, null>;
@@ -123,6 +124,7 @@ export interface PvpInfo {
   bestOf: number; // 3 nella sfida tra amici, 1 nella gara classificata
   opponentPoints?: number; // gara classificata: punti campionato dell'avversario
   bot?: boolean; // l'avversario è il bot
+  opponentDev?: boolean; // l'avversario è lo sviluppatore del gioco
 }
 
 // in coda per la gara classificata
@@ -181,6 +183,7 @@ export interface MarketOffer {
   takerName?: string | null;
   got?: string | null;
   friend?: boolean; // l'altro giocatore è già tuo amico
+  ownerDev?: boolean; // chi offre è lo sviluppatore del gioco
 }
 
 export interface MarketInfo {
@@ -209,6 +212,19 @@ export interface Friend {
   avatar?: Avatar | null;
   online: boolean;
   rank?: number; // posizione nella top 100 Ranked (classifica del giorno)
+  dev?: boolean; // lo sviluppatore del gioco
+}
+
+// un giocatore della top 100 Ranked di oggi (coppe della classifica, fissate per la giornata)
+export interface TopPlayer {
+  id: string;
+  rank: number;
+  name: string | null;
+  avatar?: Avatar | null;
+  points: number;
+  online: boolean;
+  dev?: boolean; // lo sviluppatore del gioco
+  me?: boolean;
 }
 
 export interface Invite {
@@ -273,6 +289,8 @@ export interface GameResponse {
   playGames?: 'signed_in' | 'linked' | 'unlinked' | 'other';
   rank?: number | null; // la mia posizione nella top 100 Ranked di oggi (null = fuori)
   admin?: boolean; // l'account è amministratore (può dare un nuovo codice a chi l'ha dimenticato)
+  dev?: boolean; // l'account è dello sviluppatore del gioco (etichetta sul profilo)
+  top?: TopPlayer[]; // top 100 Ranked di oggi
   target?: string; // amministratori: nickname dell'account a cui è stato dato il nuovo codice
   username?: string; // amministratori: username dell'account (per l'email al giocatore)
   email?: string; // amministratori: email a cui mandare il nuovo codice
@@ -357,6 +375,10 @@ export interface Store {
   countOnline(since: number): Promise<number>;
   // posizioni nella top 100 Ranked di oggi (la classifica si rifà una volta al giorno) per questi account
   rankedRanks(ids: string[], today: string): Promise<Record<string, number>>;
+  // la top 100 di oggi, in ordine, con nome, avatar e ultima volta visti (ms)
+  rankedTop(today: string): Promise<{ id: string; rank: number; points: number; name: string | null; avatar: Avatar | null; lastSeen: number | null }[]>;
+  // account dello sviluppatore del gioco (etichetta "Sviluppatore" visibile a tutti)
+  devAccounts(): string[];
   // gare classificate finite tra i due giocatori da `since` (contro chi si regala punti)
   rankedPairCount(a: string, b: string, since: number): Promise<number>;
   // video con premio confermato da Google con questo codice (nell'ultima ora): lo segna come usato da me.

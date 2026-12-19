@@ -232,6 +232,7 @@ export default function App() {
   // sfida tra amici
   const [lobby, setLobby] = useState<PvpInfo | null>(null); // sfida creata, in attesa dell'amico
   const [opponent, setOpponent] = useState<string | null>(null); // nome dell'amico durante la partita
+  const [opponentDev, setOpponentDev] = useState(false); // l'avversario è lo sviluppatore del gioco
   const [series, setSeries] = useState<PvpInfo | null>(null); // serie al meglio di 3 in corso
   const [matchGame, setMatchGame] = useState(0); // partita della serie mostrata
   const [matchKey, setMatchKey] = useState(0); // cambia a ogni nuova partita (ricrea la schermata)
@@ -587,6 +588,7 @@ export default function App() {
     setInvite(null);
     setFriendAdded(false);
     setOpponent(res.pvp.opponent ?? name ?? t("fr_opponent"));
+    setOpponentDev(!!res.pvp.opponentDev);
     setMatchGame(res.pvp.game);
     setDriver(pvpDriver(res.pvp.id, res, res.pvp.game));
     setMatchKey((k) => k + 1);
@@ -1378,6 +1380,7 @@ export default function App() {
                   : undefined
               }
               opponent={opponent ?? undefined}
+              opponentDev={!!opponent && opponentDev}
               synced={!!opponent}
               endExtra={seriesExtra}
               endButton={
@@ -1423,6 +1426,7 @@ export default function App() {
               profile={account.profile}
               username={account.username}
               rank={account.rank}
+              dev={account.dev}
               onProfile={() => setProfileEditor({ mode: "create" })}
               tabs={socialTabs}
             />
