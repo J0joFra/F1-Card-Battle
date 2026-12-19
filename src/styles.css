@@ -2460,16 +2460,59 @@ button.deck-jolly:disabled { cursor: default; opacity: 1; }
 .mk-dot { width: 30px; height: 30px; border-radius: 50%; background: var(--line); flex: none; }
 .mk-friend { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mk-friend.ok { font-size: 12px; font-weight: 800; color: var(--win); margin-left: auto; }
-.mk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mk-cards { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 6px; }
-.mk-give, .mk-wants { display: grid; justify-items: center; gap: 4px; position: relative; }
-.mk-give small, .mk-wants small { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.mk-give .card { width: 150px; zoom: 0.6; }
-.mk-new { position: absolute; top: 18px; left: -4px; padding: 1px 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 900; }
-.mk-wants-row { display: grid; grid-template-columns: repeat(3, 70px); gap: 4px; justify-content: center; align-items: start; }
-.mk-want { display: grid; justify-items: center; gap: 4px; }
-.mk-want .card { width: 150px; zoom: 0.46; }
-.mk-want.dim .card { opacity: 0.55; }
-.mk-want .btn { padding: 4px 6px; font-size: 10.5px; white-space: nowrap; }
+.mk-row { display: flex; align-items: center; gap: 8px; }
+.mk-cards { display: grid; gap: 10px; }
+.mk-line { display: grid; gap: 4px; }
+.mk-label { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.mk-give { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mk-give .card { width: 150px; zoom: 0.56; flex: none; }
+.mk-gname { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.mk-gname b { font-size: 15px; font-weight: 900; line-height: 1.2; }
+.mk-gname > small { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+.mk-gname .mk-friend { margin: 6px 0 0; }
+.mk-rarity { --r: var(--muted); margin-top: 2px; padding: 1px 8px; border-radius: 8px; font-size: 11px; font-weight: 900; color: var(--text); background: color-mix(in srgb, var(--r) 22%, transparent); border: 1px solid color-mix(in srgb, var(--r) 55%, transparent); }
+.mk-new { padding: 1px 8px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 900; }
+.mk-wants-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mk-want { display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 0; }
+.mk-want .card { width: 150px; zoom: 0.56; }
+.mk-want.dim .card { opacity: 0.5; }
+.mk-want .btn { padding: 5px 4px; font-size: 12px; white-space: nowrap; max-width: 84px; }
+.mk-how { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mk-how li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.mk-how li span { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 900; color: #fff; background: var(--accent); }
+.mk-steps { list-style: none; margin: 0 0 4px; padding: 0; display: flex; justify-content: center; gap: 28px; position: relative; }
+.mk-steps li { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: var(--muted); background: var(--surface-2); border: 2px solid var(--line); }
+.mk-steps li.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+.mk-steps li.done { color: var(--win); border-color: var(--win); }
+.mk-sheet .sheet-head { display: flex; align-items: center; gap: 6px; }
+.mk-sheet .sheet-head h2 { flex: 1; }
+.mk-rars { display: grid; gap: 8px; }
+.mk-rar { --r: var(--muted); display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 14px; cursor: pointer; color: var(--text); border: 2px solid color-mix(in srgb, var(--r) 55%, var(--line)); background: color-mix(in srgb, var(--r) 12%, var(--surface-2)); }
+.mk-rar b { font-size: 16px; font-weight: 900; }
+.mk-rar small { grid-column: 1; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.mk-rar svg { grid-column: 2; grid-row: 1 / span 2; color: var(--r); }
+.mk-rar.rarity-bronzo, .mk-rarity.rarity-bronzo { --r: var(--bronzo); } .mk-rar.rarity-argento, .mk-rarity.rarity-argento { --r: var(--argento); }
+.mk-rar.rarity-oro, .mk-rarity.rarity-oro { --r: var(--oro); } .mk-rar.rarity-platino, .mk-rarity.rarity-platino { --r: var(--platino); }
+.mk-rar.rarity-leggendaria, .mk-rarity.rarity-leggendaria { --r: var(--leggendaria); } .mk-rar.rarity-classica, .mk-rarity.rarity-classica { --r: var(--classica); }
+.mk-rar.rarity-pioniere, .mk-rarity.rarity-pioniere { --r: var(--pioniere); }
+.mk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; justify-items: center; }
+.mk-grid .tr-pick .card { width: 150px; zoom: 0.62; }
+.mk-pickedgive { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.mk-pickedgive b { font-size: 14px; }
+.mk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; }
+.mk-filters { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.mk-team { max-width: 140px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
 .mk-search { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); }
 .mk-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.mk-newbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mk-oname { display: grid; min-width: 0; flex: 1; line-height: 1.2; }
+.mk-oname b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-oname small { font-size: 11.5px; }
+.mk-owner .mk-friend { flex: none; }
+.mk-sheet { overflow-x: hidden; }
+.mk-sheet .tr-step { min-width: 0; }
+.mk-filters { grid-template-columns: minmax(0, 1fr) auto; }
+.mk-search { min-width: 0; }
+.mk-pickedgive { min-width: 0; }
+.mk-pickedgive b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
