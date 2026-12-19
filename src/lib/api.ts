@@ -63,6 +63,7 @@ const MESSAGES: Record<string, TKey> = {
   trade_pending_max: 'err_trade_pending_max',
   no_trade: 'err_no_trade',
   mk_gone: 'err_mk_gone',
+  no_player: 'ps_notFound',
   mk_same_card: 'err_mk_same_card',
   mk_open_max: 'err_mk_open_max',
   mk_own: 'err_mk_own',

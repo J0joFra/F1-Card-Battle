@@ -1,5 +1,5 @@
-import { PLAYABLE_CARDS, STATS } from '../game/cards';
-import { boostsOf, deckCapsOf, rankedDeckIds, seriesDecks, spendBoost } from '../game/collection';
+import { CARD_BY_ID, PLAYABLE_CARDS, STATS } from '../game/cards';
+import { boostsOf, collectionSize, deckCapsOf, normalizeProgress, rankedDeckIds, seriesDecks, spendBoost, TOTAL_CARDS } from '../game/collection';
 import type { MatchRewards } from '../game/match';
 import { applyRanked, BOT_AFTER_MS, firstLeader, QUEUE_FRESH_MS, QUEUE_WINDOW, RANKED_MIN_ROUNDS, RANKED_SAME_OPPONENT, leagueOf, leagueRange, rankedOf } from '../game/ranked';
 import {
@@ -567,6 +567,45 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
         ...(p.id === store.me.id ? { me: true } : {}),
       }));
       return { top };
+    }
+
+    case 'player_stats': {
+      if (typeof req.player !== 'string' || !/^[0-9a-z-]{1,64}$/i.test(req.player)) throw new GameError('no_player', 404);
+      const uid = req.player;
+      const [acc, row] = [await store.getAccount(uid), await store.getProfile(uid)];
+      if (!acc?.nickname || acc.movedTo || !row) throw new GameError('no_player', 404);
+      const p = normalizeProgress(row.progress);
+      const ranked = rankedOf(p);
+      const ranks = await store.rankedRanks([uid], ctx.today);
+      const best3 = Object.keys(p.owned)
+        .map((id) => CARD_BY_ID.get(id))
+        .filter((c) => !!c)
+        .sort((a, b) => b.ovr - a.ovr || a.id.localeCompare(b.id))
+        .slice(0, 3)
+        .map((c) => c.id);
+      const me = uid === store.me.id;
+      return {
+        player: {
+          id: uid,
+          name: acc.nickname,
+          avatar: acc.avatar ?? null,
+          favorite: acc.favorite ?? null,
+          points: ranked.points,
+          best: ranked.best,
+          rank: ranks[uid] ?? null,
+          wins: p.wins,
+          losses: p.losses,
+          draws: p.draws,
+          pvpWins: p.stats?.pvpWins ?? 0,
+          packs: p.stats?.packs ?? 0,
+          cards: collectionSize(p),
+          total: TOTAL_CARDS,
+          best3,
+          ...(store.devAccounts().includes(uid) ? { dev: true } : {}),
+          ...(!me && (await store.isFriend(uid)) ? { friend: true } : {}),
+          ...(me ? { me: true } : {}),
+        },
+      };
     }
 
     case 'friend_add': {

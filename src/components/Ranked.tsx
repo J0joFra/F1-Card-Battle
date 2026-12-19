@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeftRight, ChevronRight, Code2, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Code2, Copy, Gift, Share2, Trophy, Users, X } from 'lucide-react';
 import { useI18n, type TFn, type TKey } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { inviteLink, shareLink } from '../lib/links';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import type { PlayerProfile } from '../game/profile';
-import type { QueueInfo, TopPlayer } from '../server/actions';
+import type { PlayerStats, QueueInfo, TopPlayer } from '../server/actions';
+import { CardView } from './CardView';
+import { ALL_CARDS, CARD_BY_ID } from '../game/cards';
 import { PlayerAvatar } from './PlayerAvatar';
 
 // Gara classificata: stemma del campionato, card in home, ricerca dell'avversario e invito agli amici.
@@ -340,12 +342,98 @@ export function DevTag({ full = false }: { full?: boolean }) {
 
 const TOP_POLL_MS = 10_000;
 
+// Scheda di un giocatore della classifica: campionato, coppe, partite, collezione e le sue carte migliori
+function PlayerCard({ row }: { row: TopPlayer }) {
+  const { t } = useI18n();
+  const [p, setP] = useState<PlayerStats | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    callGame({ action: 'player_stats', player: row.id })
+      .then((r) => alive && (r.player ? setP(r.player) : setError(true)))
+      .catch(() => alive && setError(true));
+    return () => {
+      alive = false;
+    };
+  }, [row.id]);
+  const league = leagueProgress(p?.points ?? row.points).league;
+  const games = p ? p.wins + p.losses + p.draws : 0;
+  const fav = p?.favorite ? ALL_CARDS.find((c) => c.driver.id === p.favorite)?.driver.name : null;
+  const stat = (label: string, value: string | number) => (
+    <div className="ps-stat">
+      <b>{value}</b>
+      <small>{label}</small>
+    </div>
+  );
+  return (
+    <div className="ps-card">
+      <div className={`ps-head lg-${LEAGUES[league].id}`}>
+        <span className="top-av big">
+          {row.avatar ? <PlayerAvatar avatar={row.avatar} size={72} /> : <span className="top-av-empty" />}
+          {row.online && <i className="top-on" title={t('top_isOnline')} />}
+        </span>
+        <div className="ps-id">
+          <b>
+            {row.name ?? '?'} {row.me && <small className="muted">({t('tr_you')})</small>}
+          </b>
+          {row.dev && <DevTag full />}
+          <small className="muted">{row.online ? t('top_isOnline') : leagueName(league, t)}</small>
+        </div>
+        <span className="ps-rank">#{p?.rank ?? row.rank}</span>
+      </div>
+      <div className="ps-league">
+        <LeagueBadge league={league} size={44} />
+        <div>
+          <b>{leagueName(league, t)}</b>
+          <small>
+            <Trophy size={13} /> {p?.points ?? row.points} {t('rk_cupsWord')}
+            {p && p.best > league && <> · {t('ps_bestLeague')}: {leagueName(p.best, t)}</>}
+          </small>
+        </div>
+      </div>
+      {!p ? (
+        <p className="muted center">{error ? t('ps_notFound') : '…'}</p>
+      ) : (
+        <>
+          <div className="ps-grid">
+            {stat(t('ps_wins'), p.wins)}
+            {stat(t('ps_losses'), p.losses)}
+            {stat(t('ps_rate'), games ? `${Math.round((p.wins / games) * 100)}%` : '—')}
+            {stat(t('ps_pvp'), p.pvpWins)}
+            {stat(t('ps_packs'), p.packs)}
+            {stat(t('ps_collection'), `${p.cards}/${p.total}`)}
+          </div>
+          {fav && (
+            <p className="ps-fav">
+              ❤️ {t('ps_fav')}: <b>{fav}</b>
+            </p>
+          )}
+          {p.best3.length > 0 && (
+            <section className="ps-best">
+              <small className="mk-label">{t('ps_best')}</small>
+              <div className="mk-wants-row">
+                {p.best3.map((id) => {
+                  const c = CARD_BY_ID.get(id);
+                  return c ? <CardView key={id} card={c} size="sm" /> : null;
+                })}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // Tendina dal basso con la top 100 Ranked di oggi: posizione, giocatore, coppe e chi è online
 export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (rank: number | null) => void }) {
   const { t } = useI18n();
   const [top, setTop] = useState<TopPlayer[] | null>(null);
   const [error, setError] = useState(false);
+  const [open, setOpen] = useState<TopPlayer | null>(null); // scheda del giocatore toccato
   const meRef = useRef<HTMLLIElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const scrollTop = useRef(0);
   // classifica in tempo reale: si ricarica ogni pochi secondi finché la tendina è aperta
   useEffect(() => {
     let alive = true;
@@ -372,12 +460,21 @@ export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (r
       meRef.current?.scrollIntoView({ block: 'center' });
     }
   }, [top]);
+  // tornando dalla scheda di un giocatore, la lista riparte da dove eri
+  useEffect(() => {
+    if (!open && listRef.current) listRef.current.scrollTop = scrollTop.current;
+  }, [open]);
   const online = top?.filter((p) => p.online).length ?? 0;
   return (
     <div className="overlay sheet-backdrop" onClick={onClose}>
       <div className="sheet top-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="sheet-grip" />
         <header className="sheet-head">
+          {open && (
+            <button className="icon-btn" onClick={() => setOpen(null)} aria-label={t('back')}>
+              <ChevronLeft size={22} />
+            </button>
+          )}
           <h2>
             <Trophy size={20} /> {t('rk_top100')}
           </h2>
@@ -389,14 +486,26 @@ export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (r
           {t('top_sub')}
           {top && top.length > 0 && <> · <span className="top-on-dot" /> {t('top_online', { n: online })}</>}
         </p>
-        {!top ? (
+        {open ? (
+          <PlayerCard row={open} />
+        ) : !top ? (
           <p className="muted center">{error ? t('err_network') : '…'}</p>
         ) : top.length === 0 ? (
           <p className="muted center">{t('top_empty')}</p>
         ) : (
-          <ol className="top-list">
+          <ol className="top-list" ref={listRef}>
             {top.map((p) => (
-              <li key={p.id} ref={p.me ? meRef : undefined} className={`${p.me ? 'me' : ''} ${p.dev ? 'dev' : ''} ${p.rank <= 3 ? `podium p${p.rank}` : ''}`}>
+              <li
+                key={p.id}
+                ref={p.me ? meRef : undefined}
+                className={`${p.me ? 'me' : ''} ${p.dev ? 'dev' : ''} ${p.rank <= 3 ? `podium p${p.rank}` : ''}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  scrollTop.current = listRef.current?.scrollTop ?? 0;
+                  setOpen(p);
+                }}
+              >
                 <span className="top-rank">{p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : p.rank}</span>
                 <span className="top-av">
                   {p.avatar ? <PlayerAvatar avatar={p.avatar} size={36} /> : <span className="top-av-empty" />}
@@ -413,6 +522,7 @@ export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (r
                 <span className="top-pts">
                   <Trophy size={14} /> {p.points}
                 </span>
+                <ChevronRight size={16} className="top-go" />
               </li>
             ))}
           </ol>
