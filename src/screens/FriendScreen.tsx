@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { noteFriends } from '../lib/achievements';
 import { coin } from '../lib/season';
 import { ArrowLeftRight, Copy, Layers, Share2, Swords, UserMinus, Users } from 'lucide-react';
-import { useI18n } from '../lib/i18n';
+import { getLang, useI18n } from '../lib/i18n';
 import { callGame } from '../lib/api';
 import { DECK_SLOTS, FRIEND_DRAW_CREDITS, FRIEND_WIN_CREDITS, FREE_CAPS, savedDeck, type Progress } from '../game/collection';
 import { deckProblems } from '../game/deckRules';
@@ -10,6 +10,7 @@ import { DECK_SIZE, TURN_SECONDS } from '../game/engine';
 import type { Account } from '../hooks/useAccount';
 import type { Friend, GameRequest, GameResponse, PvpInfo, TradeView } from '../server/actions';
 import { TradeSheet } from '../components/TradeSheet';
+import { EVENT_CREDITS, EVENT_MAX, EVENT_PACKS, eventActive, newsOf } from '../game/news';
 import { CardView } from '../components/CardView';
 import { CARD_BY_ID } from '../game/cards';
 import { PlayerAvatar } from '../components/PlayerAvatar';
@@ -49,6 +50,8 @@ export function FriendScreen({ account, progress, lobby, onCreate, onJoin, onEdi
   const [tradeWith, setTradeWith] = useState<Friend | null>(null);
   const [tradeNote, setTradeNote] = useState<string | null>(null);
   const [tradeBusy, setTradeBusy] = useState(false);
+  const ev = newsOf(progress).event;
+  const eventOn = eventActive(progress, Date.now());
 
   // in attesa: appena l'amico entra il server manda un segnale; in ogni caso si controlla ogni pochi secondi
   useEffect(() => {
@@ -396,7 +399,20 @@ export function FriendScreen({ account, progress, lobby, onCreate, onJoin, onEdi
         </div>
       </section>
 
+      {eventOn && ev && (
+        <p className="news-banner">
+          🎁 {t('nw_eventLeft', { d: leftText(ev.until - Date.now()), n: ev.got.length, max: EVENT_MAX })}
+          <small>{t('nw_eventDesc', { c: EVENT_CREDITS, p: EVENT_PACKS, coin: coin(), max: EVENT_MAX })}</small>
+        </p>
+      )}
       <InviteFriend />
     </div>
   );
+}
+
+// tempo rimasto dell'evento: "3 g 4 h", "5 h", "20 min"
+function leftText(ms: number) {
+  const h = Math.max(0, Math.floor(ms / 3_600_000));
+  if (h >= 24) return `${Math.floor(h / 24)} ${getLang() === 'it' ? 'g' : 'd'} ${h % 24} h`;
+  return h > 0 ? `${h} h` : `${Math.max(1, Math.ceil(ms / 60_000))} min`;
 }

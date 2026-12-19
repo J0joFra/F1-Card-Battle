@@ -65,7 +65,7 @@ export function plausibleDevice(guest: Partial<Progress> | undefined): Progress 
       p.jolly >= 0 && p.jolly <= 5 &&
       Object.values(p.boosts ?? {}).every((n) => n >= 0 && n <= 3) &&
       p.wins >= 0 && p.wins <= 500;
-    return ok ? { ...p, missions: undefined, stats: undefined, ranked: undefined, referrals: undefined, ads: undefined, matchBonus: undefined } : null;
+    return ok ? { ...p, missions: undefined, stats: undefined, ranked: undefined, referrals: undefined, ads: undefined, matchBonus: undefined, news: undefined } : null;
   } catch {
     return null;
   }

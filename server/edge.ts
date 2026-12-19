@@ -519,6 +519,11 @@ function storeFor(userId: string, device: string, displayName: string | null): S
       if (error) throw error;
       return (data?.id as string | undefined) ?? null;
     },
+    async invitedByOf(uid) {
+      const { data, error } = await admin.from('profiles').select('invited_by').eq('id', uid).maybeSingle();
+      if (error) throw error;
+      return (data?.invited_by as string | null | undefined) ?? null;
+    },
     async setInvitedBy(inviter) {
       const { data, error } = await admin.from('profiles').update({ invited_by: inviter }).eq('id', userId).is('invited_by', null).select('id');
       if (error) throw error;

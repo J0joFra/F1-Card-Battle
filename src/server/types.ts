@@ -78,7 +78,8 @@ export type GameRequest =
   | { action: 'market_fill'; offer: string; want: string; date: string }
   | { action: 'friend_add_offer'; offer: string }
   | { action: 'ranked_top' } // top 100 Ranked in tempo reale
-  | { action: 'player_stats'; player: string }; // statistiche pubbliche di un giocatore
+  | { action: 'player_stats'; player: string }
+  | { action: 'news_seen'; id: string }; // popup Novità visto (fa partire l'evento inviti) // statistiche pubbliche di un giocatore
 
 export type PvpStatus = 'waiting' | 'playing' | 'finished' | 'cancelled';
 export type Outcome = Exclude<MatchOutcome, null>;
@@ -430,6 +431,7 @@ export interface Store {
   setInviteCode(code: string): Promise<boolean>;
   findByInviteCode(code: string): Promise<string | null>;
   setInvitedBy(inviter: string): Promise<boolean>;
+  invitedByOf(uid: string): Promise<string | null>; // chi ha invitato questo account (null se nessuno)
   // scambi: da quando siete amici (ms, null se non lo siete), nuova proposta, proposte in attesa che ti riguardano,
   // una proposta, cambio di stato (solo se è ancora in attesa)
   friendSince(other: string): Promise<number | null>;

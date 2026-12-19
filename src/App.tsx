@@ -138,6 +138,8 @@ import { ConfirmHost, askConfirm } from "./components/ConfirmDialog";
 import { clearChallengeCode, takeChallengeCode, takeInviteCode } from "./lib/links";
 import { listen, pvpTopic, userTopic, type Live } from "./lib/live";
 import { buyAndOpen, buyFromStore, storeFor, storePrice } from "./game/shop";
+import { NEWS_ID } from "./game/news";
+import { NewsPopup } from "./components/NewsPopup";
 
 type Screen =
   | "home"
@@ -734,6 +736,15 @@ export default function App() {
   // nuovo campionato raggiunto: animazione d'ingresso (una volta, fuori dalla partita)
   const reachedLeague = leagueOf(progress.ranked?.points ?? 0);
   const [leagueIntro, setLeagueIntro] = useState<number | null>(null);
+  // popup Novità: una volta sola per account (lo segna il server, che fa partire anche l'evento inviti)
+  const [newsClosed, setNewsClosed] = useState(false);
+  const showNews =
+    !newsClosed && !intro && tourStep === null && !profileEditor && account.online && account.profile !== null &&
+    (account.status === "saved" || account.status === "saving") && progress.news?.seen !== NEWS_ID;
+  function closeNews() {
+    setNewsClosed(true);
+    void server({ action: "news_seen", id: NEWS_ID });
+  }
   useEffect(() => {
     if (screen === "match") return;
     const key = "f1-card-battle:league-seen";
@@ -1551,6 +1562,9 @@ export default function App() {
             if (tour) setTourStep(0);
           }}
         />
+      )}
+      {showNews && !inMatch && !queue && (
+        <NewsPopup onClose={closeNews} onRanked={() => go("ranked")} />
       )}
       {tourStep !== null && (
         <AppTour step={tourStep} onNext={() => setTourStep(tourStep + 1)} onClose={() => setTourStep(null)} />

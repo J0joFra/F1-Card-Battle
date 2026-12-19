@@ -26,6 +26,7 @@ import {
 } from '../game/engine';
 import { applyMatchEnd, flipMatch, loadMatch, storeMatch, toView } from '../game/match';
 import { matchBonusFor } from '../game/adReward';
+import { inviteReward, markNewsSeen } from '../game/news';
 import { cardOrThrow, checkDate, GameError, myProgress, nowOf, validDeck, withProfile, type Ctx } from './common';
 import type { GameRequest, GameResponse, Outcome, PvpInfo, PvpRecord, QueueRow, Store } from './types';
 
@@ -174,6 +175,11 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
   const quick = !!saved.ranked && !!saved.forfeit && games.length === 1 && last.history.length < RANKED_MIN_ROUNDS;
   const same =
     !!saved.ranked && !saved.bot && (await store.rankedPairCount(saved.host, saved.guest!, now - 24 * 3_600_000)) > RANKED_SAME_OPPONENT;
+  // chi ha invitato ciascuno dei due (per l'evento inviti): invitedBy.player = chi ha invitato l'ospite, e viceversa
+  const invitedBy: Record<Side, string | null> =
+    !saved.ranked && !saved.forfeit && saved.guest
+      ? { player: await store.invitedByOf(saved.guest), cpu: await store.invitedByOf(saved.host) }
+      : { player: null, cpu: null };
   for (const side of ['player', 'cpu'] as const) {
     if (side === 'cpu' && saved.bot) continue; // il bot non ha un profilo
     const uid = side === 'player' ? saved.host : saved.guest!;
@@ -197,6 +203,15 @@ async function advance(store: Store, ctx: Ctx, id: string, rec: PvpRecord, rev: 
             const r = applyRanked(progress, mine, !!saved.forfeit, !!saved.bot);
             progress = r.progress;
             got = { ...got, ranked: r.result };
+          }
+        }
+        // evento inviti: sfida tra amici finita (senza abbandono) con un amico che si è iscritto con il tuo codice
+        const friendId = side === 'player' ? saved.guest : saved.host;
+        if (!saved.ranked && !saved.forfeit && friendId && invitedBy[side] === uid) {
+          const bonus = inviteReward(progress, friendId, true, now);
+          if (bonus) {
+            progress = bonus.progress;
+            got = { ...got, invite: bonus.reward };
           }
         }
         rewards[side === 'player' ? 'host' : 'guest'] = got;
@@ -567,6 +582,12 @@ export async function handlePvp(req: GameRequest, store: Store, ctx: Ctx): Promi
         ...(p.id === store.me.id ? { me: true } : {}),
       }));
       return { top };
+    }
+
+    case 'news_seen': {
+      if (typeof req.id !== 'string') throw new GameError('bad_request');
+      const res = await withProfile(store, ctx, (p) => ({ progress: markNewsSeen(p, req.id, now) }));
+      return { progress: res.progress };
     }
 
     case 'player_stats': {
