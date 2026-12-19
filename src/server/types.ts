@@ -79,7 +79,8 @@ export type GameRequest =
   | { action: 'friend_add_offer'; offer: string }
   | { action: 'ranked_top' } // top 100 Ranked in tempo reale
   | { action: 'player_stats'; player: string }
-  | { action: 'news_seen'; id: string }; // popup Novità visto (fa partire l'evento inviti) // statistiche pubbliche di un giocatore
+  | { action: 'news_seen'; id: string } // popup Novità visto (fa partire l'evento inviti)
+  | { action: 'shout_seen' }; // messaggio personale dello sviluppatore letto
 
 export type PvpStatus = 'waiting' | 'playing' | 'finished' | 'cancelled';
 export type Outcome = Exclude<MatchOutcome, null>;
@@ -127,6 +128,7 @@ export interface PvpInfo {
   opponentPoints?: number; // gara classificata: punti campionato dell'avversario
   bot?: boolean; // l'avversario è il bot
   opponentDev?: boolean; // l'avversario è lo sviluppatore del gioco
+  opponentTag?: PlayerTagId;
 }
 
 // in coda per la gara classificata
@@ -186,6 +188,7 @@ export interface MarketOffer {
   got?: string | null;
   friend?: boolean; // l'altro giocatore è già tuo amico
   ownerDev?: boolean; // chi offre è lo sviluppatore del gioco
+  ownerTag?: PlayerTagId;
 }
 
 export interface MarketInfo {
@@ -208,6 +211,9 @@ export interface QueueRow {
   date: string;
 }
 
+// etichette speciali che lo sviluppatore dà a qualche giocatore (una per account)
+export type PlayerTagId = 'pro' | 'unpacker' | 'tester';
+
 export interface Friend {
   id: string;
   name: string | null;
@@ -215,6 +221,7 @@ export interface Friend {
   online: boolean;
   rank?: number; // posizione nella top 100 Ranked (classifica del giorno)
   dev?: boolean; // lo sviluppatore del gioco
+  tag?: PlayerTagId; // etichetta speciale data dallo sviluppatore
 }
 
 // statistiche pubbliche di un giocatore (scheda dalla classifica)
@@ -235,6 +242,7 @@ export interface PlayerStats {
   total: number; // carte del gioco
   best3: string[]; // le sue 3 carte migliori
   dev?: boolean;
+  tag?: PlayerTagId;
   friend?: boolean;
   me?: boolean;
 }
@@ -248,6 +256,7 @@ export interface TopPlayer {
   points: number;
   online: boolean;
   dev?: boolean; // lo sviluppatore del gioco
+  tag?: PlayerTagId;
   me?: boolean;
 }
 
@@ -314,6 +323,7 @@ export interface GameResponse {
   rank?: number | null; // la mia posizione nella top 100 Ranked di oggi (null = fuori)
   admin?: boolean; // l'account è amministratore (può dare un nuovo codice a chi l'ha dimenticato)
   dev?: boolean; // l'account è dello sviluppatore del gioco (etichetta sul profilo)
+  tag?: PlayerTagId; // etichetta speciale dell'account (pro player, unpacker, tester)
   top?: TopPlayer[]; // top 100 Ranked di oggi
   player?: PlayerStats; // scheda di un giocatore
   target?: string; // amministratori: nickname dell'account a cui è stato dato il nuovo codice
@@ -404,6 +414,7 @@ export interface Store {
   rankedTop(today: string): Promise<{ id: string; rank: number; points: number; name: string | null; avatar: Avatar | null; lastSeen: number | null }[]>;
   // account dello sviluppatore del gioco (etichetta "Sviluppatore" visibile a tutti)
   devAccounts(): string[];
+  playerTags(): Record<string, PlayerTagId>; // etichette speciali date dallo sviluppatore, per account
   // gare classificate finite tra i due giocatori da `since` (contro chi si regala punti)
   rankedPairCount(a: string, b: string, since: number): Promise<number>;
   // video con premio confermato da Google con questo codice (nell'ultima ora): lo segna come usato da me.

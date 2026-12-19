@@ -91,6 +91,7 @@ import type {
   GameResponse,
   Invite,
   PvpInfo,
+  PlayerTagId,
   QueueInfo,
 } from "./server/actions";
 import { claimLogin, loginStatus } from "./game/loginReward";
@@ -140,6 +141,7 @@ import { listen, pvpTopic, userTopic, type Live } from "./lib/live";
 import { buyAndOpen, buyFromStore, storeFor, storePrice } from "./game/shop";
 import { NEWS_ID } from "./game/news";
 import { NewsPopup } from "./components/NewsPopup";
+import { ShoutPopup, hasShout } from "./components/ShoutPopup";
 
 type Screen =
   | "home"
@@ -235,6 +237,7 @@ export default function App() {
   const [lobby, setLobby] = useState<PvpInfo | null>(null); // sfida creata, in attesa dell'amico
   const [opponent, setOpponent] = useState<string | null>(null); // nome dell'amico durante la partita
   const [opponentDev, setOpponentDev] = useState(false); // l'avversario è lo sviluppatore del gioco
+  const [opponentTag, setOpponentTag] = useState<PlayerTagId | null>(null);
   const [series, setSeries] = useState<PvpInfo | null>(null); // serie al meglio di 3 in corso
   const [matchGame, setMatchGame] = useState(0); // partita della serie mostrata
   const [matchKey, setMatchKey] = useState(0); // cambia a ogni nuova partita (ricrea la schermata)
@@ -591,6 +594,7 @@ export default function App() {
     setFriendAdded(false);
     setOpponent(res.pvp.opponent ?? name ?? t("fr_opponent"));
     setOpponentDev(!!res.pvp.opponentDev);
+    setOpponentTag(res.pvp.opponentTag ?? null);
     setMatchGame(res.pvp.game);
     setDriver(pvpDriver(res.pvp.id, res, res.pvp.game));
     setMatchKey((k) => k + 1);
@@ -741,6 +745,14 @@ export default function App() {
   const showNews =
     !newsClosed && !intro && tourStep === null && !profileEditor && account.online && account.profile !== null &&
     (account.status === "saved" || account.status === "saving") && progress.news?.seen !== NEWS_ID;
+  // messaggio personale dello sviluppatore, una volta sola, entrando in Ranked
+  const [shoutClosed, setShoutClosed] = useState(false);
+  const showShout =
+    !shoutClosed && !showNews && screen === "ranked" && account.online && hasShout(account.tag) && progress.news?.shout !== account.tag;
+  function closeShout() {
+    setShoutClosed(true);
+    void server({ action: "shout_seen" });
+  }
   function closeNews() {
     setNewsClosed(true);
     void server({ action: "news_seen", id: NEWS_ID });
@@ -1392,6 +1404,7 @@ export default function App() {
               }
               opponent={opponent ?? undefined}
               opponentDev={!!opponent && opponentDev}
+              opponentTag={opponent ? opponentTag : null}
               synced={!!opponent}
               endExtra={seriesExtra}
               endButton={
@@ -1438,6 +1451,7 @@ export default function App() {
               username={account.username}
               rank={account.rank}
               dev={account.dev}
+              tag={account.tag}
               onRank={account.setRank}
               onProfile={() => setProfileEditor({ mode: "create" })}
               tabs={socialTabs}
@@ -1563,6 +1577,7 @@ export default function App() {
           }}
         />
       )}
+      {showShout && !inMatch && !queue && account.tag && <ShoutPopup tag={account.tag} name={account.profile?.nickname ?? null} onClose={closeShout} />}
       {showNews && !inMatch && !queue && (
         <NewsPopup onClose={closeNews} onRanked={() => go("ranked")} />
       )}

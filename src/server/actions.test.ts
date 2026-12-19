@@ -126,6 +126,9 @@ function memoryDb() {
     devAccounts() {
       return ['admin'];
     },
+    playerTags() {
+      return { bruno: 'pro' as const };
+    },
     async rankedTop() {
       return [...profiles.entries()]
         .map(([pid, r]) => ({ pid, pts: normalizeProgress(r.progress).ranked?.points ?? 0 }))
@@ -878,6 +881,15 @@ describe('server: sfida tra amici (al meglio di 3)', () => {
     expect(t.db.profiles.get('anna')!.progress.news!.event!.until).toBe(after.news!.event!.until);
   });
 
+  it('etichette speciali: visibili all\'avversario; il messaggio personale si segna letto solo per chi ha l\'etichetta', async () => {
+    const t = await startPvp();
+    expect((await handle({ action: 'pvp_state', match: t.id }, t.anna, t.c)).pvp!.opponentTag).toBe('pro');
+    expect((await handle({ action: 'pvp_state', match: t.id }, t.bruno, t.c)).pvp!.opponentTag).toBeUndefined();
+    await expect(handle({ action: 'shout_seen' }, t.anna, t.c)).rejects.toThrow('bad_request');
+    const r = await handle({ action: 'shout_seen' }, t.bruno, t.c);
+    expect(r.progress!.news!.shout).toBe('pro');
+  });
+
   it('Strategica anche tra amici: mano di 3 carte; allo scadere del tempo il server gioca per chi non ha scelto', async () => {
     const t = await startPvp();
     const before = (await handle({ action: 'pvp_state', match: t.id }, t.anna, t.c)).view!;
@@ -945,7 +957,7 @@ describe('server: sfida tra amici (al meglio di 3)', () => {
     // amicizia reciproca; online se visto da poco
     await handle({ action: 'ping' }, t.bruno, t.c);
     let list = (await handle({ action: 'friends' }, t.anna, t.c)).friends!;
-    expect(list).toEqual([{ id: 'bruno', name: 'Bruno', avatar: null, online: true }]);
+    expect(list).toEqual([{ id: 'bruno', name: 'Bruno', avatar: null, online: true, tag: 'pro' }]);
     expect((await handle({ action: 'friends' }, t.bruno, t.c)).friends![0].id).toBe('anna');
     t.tick(2 * 60_000);
     list = (await handle({ action: 'friends' }, t.anna, t.c)).friends!;

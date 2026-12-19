@@ -2622,3 +2622,21 @@ button.rank-plate:active { transform: scale(.97); }
 .news-chip { display: flex; align-items: center; gap: 6px; padding: 10px; border-radius: 14px; font-size: 13.5px; font-weight: 900; line-height: 1.2; background: var(--surface-2); border: 1px solid var(--line); }
 .news-chip i { font-style: normal; font-size: 20px; }
 .news-soon { margin: -4px 0 0; text-align: center; font-size: 13px; font-weight: 800; color: var(--muted); }
+
+/* etichette speciali (pro player, unpacker, tester) e messaggio personale dello sviluppatore */
+.player-tag i { font-style: normal; font-size: .95em; }
+.player-tag.tag-pro { color: #3a2400; background: linear-gradient(135deg, #fff3b0, #e8b931 45%, #b7841a); box-shadow: 0 2px 6px rgba(183, 132, 26, .4); }
+.player-tag.tag-unpacker { background: linear-gradient(135deg, #ff7a3d, #e10600); box-shadow: 0 2px 6px rgba(225, 6, 0, .35); }
+.player-tag.tag-tester { background: linear-gradient(135deg, #1fbf75, #0f8a8a); box-shadow: 0 2px 6px rgba(15, 138, 138, .35); }
+.rk-hero > .player-tag { margin: 4px auto 0; }
+.ps-id .player-tag.full { justify-self: start; }
+.shout-from { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.shout-body { display: grid; gap: 8px; }
+.shout-body p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.shout-tag { display: grid; justify-items: center; gap: 8px; padding: 12px; border-radius: 16px; text-align: center; background: var(--surface-2); border: 1px solid var(--line); }
+.shout-tag small { font-size: 13px; color: var(--muted); }
+.shout-tag .player-tag.full { justify-self: center; font-size: 14px; padding: 4px 12px; }
+.shout-review { margin: 0; font-size: 14px; text-align: center; }
+.shout-sign { text-align: right; color: var(--muted); font-style: italic; }
+.shout a.btn { text-decoration: none; }
+.shout .news-hero { padding: 4px 34px 0; }

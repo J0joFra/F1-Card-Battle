@@ -6,7 +6,7 @@ import { inviteLink, shareLink } from '../lib/links';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, MAX_REFERRALS, REFERRAL_PACKS, leagueProgress, rankedOf, type RankedResult } from '../game/ranked';
 import type { Progress } from '../game/collection';
 import type { PlayerProfile } from '../game/profile';
-import type { PlayerStats, QueueInfo, TopPlayer } from '../server/actions';
+import type { PlayerStats, PlayerTagId, QueueInfo, TopPlayer } from '../server/actions';
 import { CardView } from './CardView';
 import { ALL_CARDS, CARD_BY_ID } from '../game/cards';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -340,6 +340,22 @@ export function DevTag({ full = false }: { full?: boolean }) {
   );
 }
 
+// Etichette speciali date dallo sviluppatore a qualche giocatore (uguali in tutte le lingue)
+const TAGS: Record<PlayerTagId, { label: string; icon: string }> = {
+  pro: { label: 'PRO PLAYER', icon: '🏎️' },
+  unpacker: { label: 'UNPACKER', icon: '📦' },
+  tester: { label: '1° TESTER', icon: '🧪' },
+};
+export function PlayerTag({ tag, full = false }: { tag: PlayerTagId; full?: boolean }) {
+  const t = TAGS[tag];
+  if (!t) return null;
+  return (
+    <span className={`dev-tag player-tag tag-${tag} ${full ? 'full' : ''}`}>
+      <i aria-hidden>{t.icon}</i> {t.label}
+    </span>
+  );
+}
+
 const TOP_POLL_MS = 10_000;
 
 // Scheda di un giocatore della classifica: campionato, coppe, partite, collezione e le sue carte migliori
@@ -377,6 +393,7 @@ function PlayerCard({ row }: { row: TopPlayer }) {
             {row.name ?? '?'} {row.me && <small className="muted">({t('tr_you')})</small>}
           </b>
           {row.dev && <DevTag full />}
+          {row.tag && <PlayerTag tag={row.tag} full />}
           <small className="muted">{row.online ? t('top_isOnline') : leagueName(league, t)}</small>
         </div>
         <span className="ps-rank">#{p?.rank ?? row.rank}</span>
@@ -516,7 +533,7 @@ export function TopSheet({ onClose, onMine }: { onClose: () => void; onMine?: (r
                     {p.name ?? '?'} {p.me && <small className="muted">({t('tr_you')})</small>}
                   </b>
                   <span className="top-meta">
-                    {p.dev ? <DevTag full /> : <small className="muted">{leagueName(leagueProgress(p.points).league, t)}</small>}
+                    {p.dev ? <DevTag full /> : p.tag ? <PlayerTag tag={p.tag} full /> : <small className="muted">{leagueName(leagueProgress(p.points).league, t)}</small>}
                   </span>
                 </span>
                 <span className="top-pts">

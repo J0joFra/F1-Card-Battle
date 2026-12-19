@@ -2,8 +2,9 @@ import { Check, Lock, Trophy, User } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { LEAGUES, LEAGUE_MAX_ORO, LEAGUE_MAX_TOP, PROMOTION_REWARD, leagueProgress, rankedOf } from '../game/ranked';
 import type { Progress } from '../game/collection';
-import { DevTag, LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, TopSheet, leagueName } from '../components/Ranked';
+import { DevTag, PlayerTag, LeagueBadge, LeagueIntro, RankPlate, ShareProfileButton, TopSheet, leagueName } from '../components/Ranked';
 import type { PlayerProfile } from '../game/profile';
+import type { PlayerTagId } from '../server/types';
 import { useEffect, useState, type ReactNode } from 'react';
 import { callGame } from '../lib/api';
 import { coin } from '../lib/season';
@@ -24,10 +25,11 @@ interface Props {
   username?: string | null;
   rank?: number | null; // posizione nella top 100 di oggi
   dev?: boolean; // sei lo sviluppatore del gioco
+  tag?: PlayerTagId | null; // la tua etichetta speciale
   onRank?: (rank: number | null) => void; // la tua posizione appena letta (classifica in tempo reale)
 }
 
-export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank, dev, onRank }: Props) {
+export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, onlineNow, profile, username, rank, dev, tag, onRank }: Props) {
   const { t } = useI18n();
   const { points, best } = rankedOf(progress);
   const { league, ratio, toNext } = leagueProgress(points);
@@ -66,6 +68,7 @@ export function RankedScreen({ progress, online, busy, onPlay, onProfile, tabs, 
           <Trophy size={20} /> <b>{points}</b> <span>{t('rk_cupsWord')}</span>
         </div>
         {dev && <DevTag full />}
+        {tag && <PlayerTag tag={tag} full />}
         {rank ? (
           <RankPlate rank={rank} big onClick={() => setShowTop(true)} />
         ) : (

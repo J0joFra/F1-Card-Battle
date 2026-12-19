@@ -12,7 +12,8 @@ import { FIRST_WIN_CREDITS, WINS_PER_PACK } from '../game/collection';
 import { DAILY_REWARD_CREDITS } from '../game/daily';
 import { CardBack, CardView } from '../components/CardView';
 import { askConfirm } from '../components/ConfirmDialog';
-import { DevTag } from '../components/Ranked';
+import { DevTag, PlayerTag } from '../components/Ranked';
+import type { PlayerTagId } from '../server/types';
 import { haptic, reducedMotion, sfx } from '../lib/feedback';
 
 // tempo della carta CPU che si gira prima di mostrare il risultato del round
@@ -37,6 +38,7 @@ interface Props {
   title?: string;
   opponent?: string; // sfida tra amici: nome dell'avversario al posto di "CPU"
   opponentDev?: boolean; // l'avversario è lo sviluppatore del gioco
+  opponentTag?: PlayerTagId | null;
   synced?: boolean; // sfida tra amici: dopo ogni mossa si passa da soli alla carta successiva, insieme all'avversario
   endExtra?: ReactNode; // a fine partita (es. punteggio della serie al meglio di 3)
   endButton?: string; // testo del pulsante a fine partita (es. "Partita 2")
@@ -71,6 +73,7 @@ export function MatchScreen({
   title,
   opponent,
   opponentDev,
+  opponentTag,
   synced,
   endExtra,
   endButton,
@@ -395,7 +398,7 @@ export function MatchScreen({
         </div>
         <div className="side cpu">
           <small>
-            {t('m_cpu')} {opponentDev && <DevTag />}
+            {t('m_cpu')} {opponentDev && <DevTag />} {opponentTag && <PlayerTag tag={opponentTag} />}
           </small>
           <b key={`c${shown.cpu}`} className={shown.cpu ? 'bump' : ''}>
             {shown.cpu}
